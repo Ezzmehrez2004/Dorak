@@ -29,6 +29,9 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
+          # GitHub Pages can't proxy /api, so the build calls the API directly.
+          # Set this in Settings -> Secrets and variables -> Actions -> Variables.
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       # GitHub Pages has no rewrite rules: serve the app for unknown paths too,
       # so refreshing /Dorak/barbers/3 still opens the app.
       - run: cp dist/index.html dist/404.html

@@ -1,18 +1,9 @@
 # Dorak (دورك): live barber queues
 
-Milestone 1 frontend for the Web-Based Design course project.
+Web-Based Design course project, **Milestone 2: backend and advanced feature.**
 Customers pick a barber, see the live wait, join the queue from their phone and follow their place in line. Shop owners manage each barber's queue from a dashboard. Customers leave verified reviews after a visit.
 
-The site opens on the **login page**. There are two account types, and where you land depends on which one logs in:
-- **Customer accounts** see the booking side only: Find a barber, My turn, Account.
-- **Shop owner accounts** see only the dashboard for their own shop. Each owner account belongs to one shop.
-
-Anyone can sign up as a customer. Owner accounts are set up by Dorak when a shop joins, so they are seeded in the demo data.
-
-Customers have accounts, with the mobile number as the account identity, checked with a 6-digit SMS code at sign-up. Three fair-queue rules reduce no-shows and fake bookings:
-- **On my way:** when you're 2nd in line, you must confirm within 10 minutes, or you move to the back of the line. Missing twice counts as a no-show.
-- **Strikes:** 2 no-shows in 30 days pause walk-in joining for 7 days. Priority joining still works.
-- **Leave free:** leaving the queue early never counts as a no-show.
+Milestone 1 was the React frontend on mock data. Milestone 2 replaces the mock with an **Express API and a PostgreSQL database**, real password hashing and sessions, and moves the fair-queue rules to the server as an automated, audited workflow (the Phase 4 feature).
 
 **Team:**
 
@@ -21,147 +12,204 @@ Customers have accounts, with the mobile number as the account identity, checked
 | Ezz Mehrez | 900221023 | Business Model Canvas and summary; UI design and theme; customer pages (Find a barber, barber profile, join queue, My turn, reviews); live wait time and priority fee logic; GitHub and deployment |
 | Ahmed Kamal | 900222715 | Scope and database design; accounts, SMS verification screens and access by account type; shop owner dashboard; mock data and mock API; validation, accessibility and responsive testing; README and screenshots |
 
-**Live site:** https://ezzmehrez2004.github.io/Dorak/ (GitHub Pages, rebuilt automatically on every push to `main`). Also deployed at https://dorak-barber.netlify.app.
+> Update this table with each member's Milestone 2 work before submitting.
 
-> **Mock data notice.** This milestone has no server. Every shop, barber, service, queue entry and review is mock data defined in `src/data/mockData.js` and served by a mock API in `src/api/api.js`. Changes are saved in the browser's localStorage, including accounts, joining a queue, dashboard actions and reviews. Login is mocked: the logged-in user is kept in the browser's sessionStorage instead of a server session, so closing the browser logs you out, and passwords are scrambled with a demo-only function, not real hashing. **SMS verification is mocked too:** no text message is sent; the 6-digit code is shown on screen in a box labeled "Demo build". Priority fees are calculated and displayed, but no payment is taken. Milestone 2 replaces the mock API with an Express + MySQL backend.
+**Live site:** https://ezzmehrez2004.github.io/Dorak/ and https://dorak-barber.netlify.app (frontend). The API must be deployed separately; see [Deployment](#deployment).
+
+> **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
+
+## Account types
+
+The site opens on the **login page**. Where you land depends on the account type:
+- **Customer accounts** see the booking side only: Find a barber, My turn, Account.
+- **Shop owner accounts** see only the dashboard for their own shop.
+
+Anyone can sign up as a customer (mobile number + 6-digit SMS code). Owner accounts are created by Dorak when a shop joins, so they exist only in the seed data.
+
+Fair-queue rules, enforced by the server:
+- **On my way:** when you're 2nd in line, you must confirm within 10 minutes, or you move to the back of the line. Missing twice counts as a no-show.
+- **Strikes:** 2 no-shows in 30 days pause walk-in joining for 7 days. Priority joining still works.
+- **Priority cap:** at most 2 priority customers waiting per barber, so walk-ins aren't pushed back endlessly.
+- **Leave free:** leaving the queue early never counts as a no-show.
 
 ## Demo accounts
 
-Password for every demo account: `demo1234`. The list is also shown on the login page.
+Password for every demo account: `demo1234`.
 
 | Mobile number | Account type | Use it to show |
 | --- | --- | --- |
-| `01000000001` | Customer | A regular customer with a finished visit to review (ticket #99) |
+| `01000000001` | Customer | A regular customer with a finished visit to review (ticket #10) |
 | `01000000002` | Customer | A customer with 2 no-shows: walk-in joining is paused |
 | `01000000011` | Shop owner | Dashboard for Salon El Ostaz, Nasr City (Hassan Fouad, Sherif Adel) |
 | `01000000012` | Shop owner | Dashboard for Gentlemen's Corner, Maadi (Mido Saber, Ramy Lotfy) |
 | `01000000013` | Shop owner | Dashboard for Kasr El Shaar, Heliopolis (Am Sayed, Karim Hosny, Youssef Nader) |
 
-You can also create a new customer account at `/signup`.
+## Architecture
+
+```
+Browser (React + Vite)  --fetch, JSON, httpOnly cookie-->  Express API (server/)  --pg, parameterized SQL-->  PostgreSQL
+        src/                                                     server/src/                                  server/db/schema.sql
+                          shared/  (validation, queue math, rule numbers: used by both sides)
+```
+
+- The pages call the same endpoints the Milestone 1 mock defined, so no page had to change its data calls. `src/api/api.js` now uses `fetch()`.
+- `shared/` holds the validation rules and queue math. The form gives instant feedback with the same function the server uses to enforce it.
+- In development, Vite forwards `/api` to the server (`vite.config.js`), so the cookie stays same-origin.
 
 ## Requirements
 
-- Node.js 18 or newer (check with `node -v`)
-- npm (comes with Node)
+- Node.js 20 or newer (`node -v`)
+- PostgreSQL 14 or newer, running locally or hosted (Neon, Render, Supabase all work)
 
 ## Install and run
 
 ```bash
+# 1. Install
 npm install
+npm run server:install
+
+# 2. Create two databases (one for the app, one for tests)
+createdb dorak
+createdb dorak_test
+
+# 3. Configure the server
+cp server/.env.example server/.env
+#    edit server/.env: set DATABASE_URL, TEST_DATABASE_URL, and JWT_SECRET (openssl rand -hex 32)
+
+# 4. Create the tables and load the demo data
+npm run db:seed
+
+# 5. Start the API (terminal 1) and the website (terminal 2)
+npm run server:dev
 npm run dev
 ```
 
-Vite prints a local address (normally http://localhost:5173) and opens it in your browser.
+Open http://localhost:5173. `npm run db:seed` drops and recreates every table, so run it again any time to reset the demo.
 
-Other scripts:
-
-| Command | What it does |
+| Command (from the project root) | What it does |
 | --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run build` | Build a production version into `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `npm run dev` | Start the website (Vite) on port 5173 |
+| `npm run server:dev` | Start the API on port 4000, restarting on file changes |
+| `npm run db:seed` | Recreate the tables and load the demo data |
+| `npm test` | Run the API integration tests (uses `TEST_DATABASE_URL`) |
+| `npm run build` | Build the website into `dist/` |
 
-## Technologies and versions
+### Environment variables (`server/.env`)
 
-Exact versions are pinned in `package.json`.
+All settings live in environment variables; `server/.env.example` lists them with comments. Never commit `server/.env` (it is in `.gitignore`). The server refuses to start without `DATABASE_URL` and a `JWT_SECRET` of at least 32 characters.
 
-| Package | Version | Used for |
-| --- | --- | --- |
-| react, react-dom | 18.3.1 | Components, props and state |
-| react-router-dom | 6.28.0 | Navigation bar and routed views |
-| bootstrap | 5.3.3 | CSS framework: grid, forms, buttons, alerts, responsive navbar |
-| vite | 5.4.11 | Development server and build (as in the course workshops) |
-| @vitejs/plugin-react | 4.3.4 | JSX support for Vite |
-
-Bootstrap's CSS is imported once in `src/main.jsx`. `src/styles/theme.css` overrides Bootstrap's color and font variables so the whole app uses one consistent theme. The Cairo font is loaded from Google Fonts, with system fonts as fallback.
-
-## Routes
-
-Logged-out visitors are sent to `/login`. A logged-in user who opens a page meant for the other account type is sent to their own home page.
-
-| Route | Page component | Who can open it | What it shows |
-| --- | --- | --- | --- |
-| `/login` | `LoginPage` | Logged out (first page) | Log in with mobile number and password; demo accounts listed |
-| `/signup` | `SignupPage` | Logged out | Customer sign-up. Step 1: details and the fair queue rules. Step 2: 6-digit SMS code |
-| `/` | `HomePage` | Customers | Search, filter by area and sort barbers; each card shows rating and live wait |
-| `/barbers/:barberId` | `BarberPage` | Customers | Profile, services and prices, live queue, priority fee, verified reviews |
-| `/barbers/:barberId/join` | `JoinQueuePage` | Customers | Join-queue form: service and walk-in or priority |
-| `/my-turn` | `MyTurnPage` | Customers | Your active tickets; opens the ticket directly if you have one |
-| `/my-turn/:ticketId` | `MyTurnPage` | Customers | Live ticket: position, wait, "I'm on my way", leave queue, review after the visit |
-| `/account` | `AccountPage` | Customers | Profile, queue standing (strikes), tickets and past visits, log out |
-| `/dashboard` | `DashboardPage` | Shop owners | The owner's own shop: seat, mark served or no-show; shows who confirmed they're on the way |
-| `*` | `NotFoundPage` | Anyone | Friendly 404 with a link home |
-
-## Components
-
-| Component | Responsibility | Used in |
-| --- | --- | --- |
-| `NavBar` | Main navigation; links depend on the account type (customer or owner), plus Log out; collapses on small screens | `App` |
-| `RequireAuth`, `PublicOnly` | Route guards: send logged-out visitors to `/login` and wrong account types to their own home; keep logged-in users off the login page | `App` routes |
-| `VerifyCodeForm` | Enter the SMS code, with resend countdown, attempt limit and "Change number" | `SignupPage` |
-| `TicketList` | A customer's tickets with status, linking to each live ticket | `MyTurnPage`, `AccountPage` |
-| `Footer` | Mock-data label and demo tools (simulate server error, reset data) | `App` |
-| `BarberCard` | One barber in search results, links to the profile | `HomePage` |
-| `WaitBadge` | Live wait and people in line, colored short / medium / long | `BarberCard`, `BarberPage`, `DashboardPage` |
-| `StarRating` | Read-only star rating with screen-reader text | `BarberCard`, `BarberPage` |
-| `QueueList` | Ordered queue; read-only on profiles, with action buttons on the dashboard | `BarberPage`, `DashboardPage` |
-| `TicketCard` | The customer's ticket: number, position, wait, confirmation, barber and shop | `JoinQueuePage`, `MyTurnPage` |
-| `ReviewList` | Verified reviews, with an empty state | `BarberPage` |
-| `ReviewForm` | Star rating and comment form, with validation | `MyTurnPage` |
-| `FormField` | Label, control, hint and error message wired for accessibility | `LoginPage`, `SignupPage`, `VerifyCodeForm`, `JoinQueuePage`, `ReviewForm` |
-| `LoadingState`, `ErrorState`, `EmptyState` | Consistent loading, error and empty states | All pages |
-
-Supporting modules:
-
-| File | Purpose |
+| Variable | Purpose |
 | --- | --- |
-| `src/api/api.js` | Mock `get()` / `post()` API with the same endpoints planned for Express, including the fair-queue rules |
-| `src/context/AuthContext.jsx` | Logged-in customer for the whole app: `login`, `register`, `verifyCode`, `resendCode`, `logout` |
-| `src/hooks/useApi.js` | Loads data, tracks loading and error, optional live polling |
-| `src/hooks/useForm.js` | Controlled-form state, validation timing and focus on the first error |
-| `src/utils/queue.js` | Queue order, wait estimate and priority fee (the advanced feature) |
-| `src/utils/validation.js` | Validation rules shared by the forms and the mock API |
-| `src/data/mockData.js` | All mock data |
-| `src/config.js` | Polling interval, mock delay, storage keys and the fair-queue rule numbers |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `TEST_DATABASE_URL` | Separate database for `npm test` (wiped by the tests) |
+| `DATABASE_SSL` | `true` for hosted databases that need SSL |
+| `JWT_SECRET` | Signs the session cookie |
+| `SESSION_HOURS` | Session length (default 8) |
+| `CORS_ORIGINS` | Frontend origins allowed to call the API with cookies, comma-separated |
+| `COOKIE_SAMESITE` | `lax` (frontend proxies `/api`) or `none` (frontend on another site, HTTPS only) |
+| `SMS_MODE` | `demo` shows the sign-up code on screen; `disabled` refuses sign-ups |
+| `RULES_INTERVAL_MS` | How often the fair-queue rules run in the background |
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | Usual server settings |
 
-## Advanced feature: live estimated wait
+The frontend reads one optional variable, `VITE_API_URL`, used only when the website is hosted without an `/api` proxy (GitHub Pages).
 
-Each barber's queue is ordered: the customer in the chair first, then priority customers, then walk-ins, each group by arrival time. A customer's estimated wait is the sum of the remaining service times of everyone ahead. For the person in the chair, only the time left on their service counts. Pages that show the queue refresh every 30 seconds, and have a "Refresh now" button.
+## API
 
-The priority fee depends on demand: 20 EGP plus 5 EGP for every 15 minutes of walk-in wait, capped at 150 EGP. The formula is a business assumption to be tested.
+Full reference with request and response examples: **[docs/api.md](docs/api.md)**.
 
-Each barber can have at most **2 priority customers waiting at a time**, so walk-ins are never pushed back endlessly. When both spots are taken, the priority option is disabled until one of them is seated (the mock server also rejects it). In the demo data, Mido Saber's priority is full.
+| Method and path | Who | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/register` | Anyone | Sign-up step 1: details, sends code |
+| `POST /api/auth/resend-code` | Anyone | New code (after 30 s) |
+| `POST /api/auth/verify` | Anyone | Sign-up step 2: check code, create account, log in |
+| `POST /api/auth/login`, `/logout` | Anyone | Session cookie |
+| `GET /api/me` | Logged in | Account, strikes, tickets |
+| `GET /api/shops`, `/api/barbers`, `/api/barber?id=` | Anyone | Browse with live waits |
+| `POST /api/queue/join` | Customer | **Create** a ticket |
+| `GET /api/ticket?id=` | Customer (own) | **Read** a live ticket with its history |
+| `POST /api/queue/confirm`, `/leave` | Customer (own) | **Update**: on my way, leave |
+| `GET /api/queue` | Owner (own shop) | Dashboard queues and recent activity |
+| `POST /api/queue/update` | Owner (own shop) | **Update**: seat, served, no-show |
+| `POST /api/reviews` | Customer (own served visit) | **Create** a review |
+| `DELETE /api/reviews/:id` | Customer (own) | **Delete** a review |
+| `GET /api/health` | Anyone | Database check for the host |
 
-## Acceptance demo (Milestone 1 checks)
+## Database
 
-1. **Complete navigation path:**
-   1. Open the site: the login page appears first.
-   2. Select **Create an account**, fill in your details, then enter the 6-digit code shown in the demo box. You land on Find a barber.
-   3. Open Hassan Fouad, select **Join the queue**, join, then select **Track my turn**.
-   4. Use the navbar to reach **Account**, then **Log out**.
-   5. Log in as shop owner `01000000011`: you land on the Salon El Ostaz dashboard and see your new ticket in Hassan Fouad's queue. Customer pages are not available to this account.
-2. **Valid form submissions:** create an account (details, then SMS code), join a queue, post a review.
-3. **Invalid input feedback:**
-   - Submit Sign up empty, or with passwords that don't match.
-   - Enter a wrong SMS code: the form says how many tries are left. **Send a new code** unlocks after 30 seconds.
-   - Log in with a wrong password.
-   - Submit the join form without a service: a summary lists the problem and links to the field.
-   - Choose Priority without ticking the fee box.
-   - Try to join a second queue while you already have a ticket.
-4. **Fair-queue rules:**
-   - Join Ramy Lotfy, who has an empty queue. You're immediately asked "Are you on your way?". Confirm, log out, then log in as owner `01000000012` (Gentlemen's Corner) and look for the "On the way" badge.
-   - **Leave the queue** on a ticket: no strike is added.
-   - Log in as `01000000002`: walk-in is disabled on the join form, and Account shows walk-in joining as paused.
-   - Open Mido Saber: priority is full (2 of 2), so only walk-in is available. Join Hassan Fouad as priority to fill his last spot.
-5. **Loading, empty, success and error states:**
-   - Loading: a spinner appears on every page while the mock API responds (about half a second).
-   - Empty: search for `zzz`; open My turn with no active ticket; open a barber with no queue.
-   - Success: after signing up, joining, confirming, reviewing, or using a dashboard action.
-   - Error: turn on **Simulate server error** in the footer and reload any page. Turn it off and select **Try again** to recover.
-6. **Review flow:** log in as `01000000001` and open `/my-turn/99`, a finished visit with no review yet. Post a rating and it appears on Youssef Nader's profile.
-7. **Responsive check:** use your browser's developer tools device toolbar at 375 px, 768 px and 1440 px. See `docs/screenshots/README.md`.
+PostgreSQL, eight tables, defined in [`server/db/schema.sql`](server/db/schema.sql):
 
-**Reset demo data** in the footer restores the original mock data and logs you out.
+| Table | Holds | Key rules enforced by the database |
+| --- | --- | --- |
+| `shops` | Barbershops | |
+| `users` | Customer and owner accounts | Unique phone, Egyptian mobile format, owners must have a shop and customers must not |
+| `phone_verifications` | Sign-ups waiting for their code | Code stored as HMAC, one pending sign-up per number |
+| `barbers` | Barbers, each in one shop | Foreign key to shop |
+| `services` | Each barber's services, duration and price | Positive duration and price, unique name per barber |
+| `queue_entries` | Tickets from joining to served / no-show / cancelled | Status and type lists; **one active ticket per customer** and **one customer in the chair per barber** (partial unique indexes); timestamps required for each status |
+| `reviews` | Verified reviews | Rating 1 to 5, **one review per visit** |
+| `queue_events` | Audit trail: every ticket change, by whom and why | Insert-only; actor is customer, owner or system |
+
+Relationships: shop 1–n barbers 1–n services; barber 1–n queue entries n–1 user; queue entry 1–0..1 review; queue entry 1–n queue events.
+
+## Security
+
+- **Passwords** hashed with bcrypt (12 rounds). Login compares against a dummy hash when the number is unknown, so the response time doesn't reveal which numbers have accounts. Same error message for wrong number or password.
+- **Sessions:** signed JWT (HS256, id only) in an `httpOnly` cookie, `Secure` in production, `SameSite` configurable. The user is reloaded from the database on every request.
+- **Authorization** on the server for every protected route: role checks (customer / owner), and ownership checks inside the SQL (`WHERE user_id = $2`, `WHERE shop_id = $2`). Someone else's ticket answers 404, so ids can't be probed. An owner's shop comes from their account, never from the request.
+- **Validation** on the server with the same rules as the forms (`shared/validation.js`). Ids are checked to be positive integers. The priority fee is always calculated by the server.
+- **SQL injection:** every query uses `$1` placeholders; no input is ever concatenated into SQL.
+- **CSRF:** `POST` bodies must be JSON (415 otherwise), and CORS allows only `CORS_ORIGINS`, so another site can't submit to the API with the user's cookie.
+- **Brute force:** rate limits on login and code checks (per IP), on sign-up, and a general limit on the whole API. Codes lock after 5 wrong tries and expire after 10 minutes.
+- **Headers:** Helmet (CSP, nosniff, HSTS, frame protection); `X-Powered-By` removed; JSON bodies capped at 10 KB.
+- **Errors and logs:** a central error handler returns `{ error: { message, fields, requestId } }` with the right status and never a stack trace. The server logs one JSON line per request (method, path, status, time, user id, request id). Bodies, query strings, cookies, passwords and codes are never logged.
+- **Secrets** only in environment variables; `server/.env.example` has placeholders.
+
+## Advanced feature (Phase 4): fair-queue workflow automation
+
+Category: **workflow automation**. Several business rules run automatically on the server, handle exceptions, and keep an audit trail.
+
+| Rule | What happens | Where |
+| --- | --- | --- |
+| On my way | 2nd in line is asked to confirm within 10 min | `server/src/services/rules.js` |
+| Move back | No answer: back of their group, one more chance | same |
+| Automatic no-show | Second miss: ticket becomes a no-show | same |
+| Strikes | 2 no-shows in 30 days pause walk-in for 7 days | `strikeStatus()` |
+| Priority cap | At most 2 priority customers waiting per barber | `POST /api/queue/join` |
+| Audit trail | Every change stored in `queue_events` with actor and reason; shown as "Ticket history" to the customer and "Recent activity" to the owner | `recordEvent()`, `ActivityLog` |
+
+How it stays correct:
+- **Runs on the server.** In Milestone 1 these rules lived in the browser and could be bypassed. Now the browser only displays them.
+- **No race conditions.** Every change to a barber's queue holds that barber's row lock (`SELECT … FOR UPDATE`) inside a transaction, and the database has unique indexes as a final guard. A test fires 10 simultaneous priority joins at one barber and checks that exactly 2 succeed.
+- **No missed deadlines.** The rules run before every queue read (so a page is never stale, even on a host that pauses background timers) and on a background timer every 20 s.
+- **Exceptions handled:** confirming after the deadline already passed is refused (the rules run first, inside the same lock); leaving early is never a strike; an owner's manual no-show counts the same as an automatic one.
+
+Evidence: `server/test/rules.test.js` and the concurrency tests in `server/test/queue.test.js`.
+
+## Tests
+
+`npm test` runs 52 integration tests against a real PostgreSQL database (`node:test` + `supertest`). Each test starts from a fresh copy of the demo data. They also run on GitHub Actions on every push (`.github/workflows/test.yml`).
+
+| File | Covers |
+| --- | --- |
+| `auth.test.js` | Sign-up with code, hashed storage, wrong/expired codes, login, cookie flags, logout, forged cookie |
+| `queue.test.js` | Browsing, joining, validation, priority cap, strikes, ownership (404 for others' tickets), concurrent joins |
+| `rules.test.js` | On-my-way, move back, automatic no-show, strikes from automatic no-shows, audit trail |
+| `dashboard.test.js` | Owner sees own shop only, can't touch other shops, allowed status moves, full visit to review to delete |
+| `security.test.js` | Headers, JSON-only POST, malformed and oversized bodies, SQL injection attempts, CORS allowlist |
+
+## Acceptance demo (live demonstration)
+
+1. **Successful workflow:** sign up (code from the demo box), open Ramy Lotfy, join as walk-in, select **Track my turn**: you're asked "Are you on your way?" and the Ticket history shows "Automatic rule". Select **I'm on my way**. Log out, log in as `01000000012`: Ramy's queue shows you "On the way" and Recent activity lists each step. Select **Seat now**, then **Mark served**. Log back in as the customer and post a review; it appears on Ramy's profile. Delete it from the same page.
+2. **Rejected invalid request:** submit the join form without a service, or sign up with a taken number: the server's message appears next to the field. Join a second queue while holding a ticket: 409 message. Open Mido Saber: priority is full.
+3. **Unauthorized access attempt:** logged in as a customer, open `/dashboard`: redirected. Calling the API directly is refused too:
+   ```bash
+   curl -i http://localhost:4000/api/queue                     # 401: not logged in
+   curl -i -X POST http://localhost:4000/api/queue/update \
+        -H "Content-Type: application/json" -d '{"entryId":1,"status":"served"}'   # 401
+   ```
+   With a customer cookie, `/api/queue` answers 403; another customer's `/api/ticket?id=` answers 404.
+4. **Strikes:** log in as `01000000002`: walk-in is disabled, Account shows it paused.
+5. **Server down:** stop the API and reload any page: the error state appears with **Try again**.
 
 ## Screenshots
 
@@ -186,36 +234,97 @@ The home page ("Find a barber") on the live site at three screen sizes. The layo
 - Color is never the only signal: wait badges and ticket states also use text.
 - Animations are disabled when the user's system requests reduced motion.
 
+## Components
+
+| Component | Responsibility | Used in |
+| --- | --- | --- |
+| `NavBar` | Main navigation; links depend on the account type (customer or owner), plus Log out; collapses on small screens | `App` |
+| `RequireAuth`, `PublicOnly` | Route guards: send logged-out visitors to `/login` and wrong account types to their own home; keep logged-in users off the login page | `App` routes |
+| `VerifyCodeForm` | Enter the SMS code, with resend countdown, attempt limit and "Change number" | `SignupPage` |
+| `TicketList` | A customer's tickets with status, linking to each live ticket | `MyTurnPage`, `AccountPage` |
+| `Footer` | Demo-data notice | `App` |
+| `ActivityLog` | Audit trail of queue changes, with automatic-rule changes labeled | `MyTurnPage`, `DashboardPage` |
+| `BarberCard` | One barber in search results, links to the profile | `HomePage` |
+| `WaitBadge` | Live wait and people in line, colored short / medium / long | `BarberCard`, `BarberPage`, `DashboardPage` |
+| `StarRating` | Read-only star rating with screen-reader text | `BarberCard`, `BarberPage` |
+| `QueueList` | Ordered queue; read-only on profiles, with action buttons on the dashboard | `BarberPage`, `DashboardPage` |
+| `TicketCard` | The customer's ticket: number, position, wait, confirmation, barber and shop | `JoinQueuePage`, `MyTurnPage` |
+| `ReviewList` | Verified reviews, with an empty state | `BarberPage` |
+| `ReviewForm` | Star rating and comment form, with validation | `MyTurnPage` |
+| `FormField` | Label, control, hint and error message wired for accessibility | `LoginPage`, `SignupPage`, `VerifyCodeForm`, `JoinQueuePage`, `ReviewForm` |
+| `LoadingState`, `ErrorState`, `EmptyState` | Consistent loading, error and empty states | All pages |
+
+Supporting modules:
+
+| File | Purpose |
+| --- | --- |
+| `src/api/api.js` | `get()` / `post()` / `del()` helpers that call the Express API with `fetch()` and turn error responses into `ApiError` |
+| `src/context/AuthContext.jsx` | Logged-in user for the whole app: `login`, `register`, `verifyCode`, `resendCode`, `logout` |
+| `src/hooks/useApi.js` | Loads data, tracks loading and error, optional live polling |
+| `src/hooks/useForm.js` | Controlled-form state, validation timing and focus on the first error |
+| `shared/queue.js` | Queue order, wait estimate and priority fee. Used by both the React app and the server |
+| `shared/validation.js` | Validation rules used by the forms (instant feedback) and the server (enforcement) |
+| `shared/rules.js` | Fair-queue rule numbers (confirm window, strikes, priority cap) and SMS code settings |
+| `src/config.js` | Polling interval and the API address (`VITE_API_URL`) |
+
+## Accessibility
+
+- Semantic landmarks: `header`, `nav`, `main`, `footer`, `section`, and headings in order.
+- A "Skip to main content" link appears on the first Tab.
+- Every input has a visible `<label>`. Errors are linked with `aria-describedby` and marked with `aria-invalid`.
+- Error summaries use `role="alert"`; status updates use `aria-live`.
+- Visible focus outline (brass color) on every interactive element.
+- Fully keyboard operable, including the star rating (arrow keys) and the mobile menu.
+- Color is never the only signal: wait badges, ticket states and activity actors also use text.
+- Animations are disabled when the user's system requests reduced motion.
+
+## Deployment
+
+The website and the API are deployed separately.
+
+**API + database (Render):** `render.yaml` is a Render blueprint. In Render: New, Blueprint, pick this repository. It creates the web service and a PostgreSQL database and generates `JWT_SECRET`. Set `CORS_ORIGINS` to the website URL and `COOKIE_SAMESITE` (below). Then open the service's Shell and run `npm run db:seed --prefix server` once.
+
+**Website on Netlify (recommended):** add a proxy rule above the existing one in `netlify.toml`, so `/api` stays on the same site and the cookie is first-party:
+
+```toml
+[[redirects]]
+  from = "/api/*"
+  to = "https://YOUR-API.onrender.com/api/:splat"
+  status = 200
+  force = true
+```
+
+Use `COOKIE_SAMESITE=lax` on the API.
+
+**Website on GitHub Pages:** Pages can't proxy, so set the repository variable `VITE_API_URL` to the API URL (Settings, Secrets and variables, Actions, Variables) and use `COOKIE_SAMESITE=none` on the API. Some browsers (Safari, and Chrome with third-party cookies blocked) refuse cross-site cookies, so login may not stick there; the Netlify setup avoids this.
+
 ## Project structure
 
 ```
 dorak/
-├── index.html
-├── package.json
-├── vite.config.js
-├── public/favicon.svg
-├── docs/screenshots/        screenshots at 375, 768 and 1440 px
-└── src/
-    ├── main.jsx             entry: Bootstrap, theme, BrowserRouter, AuthProvider
-    ├── App.jsx              layout and route table
-    ├── config.js
-    ├── api/api.js           mock API (replaced in Milestone 2)
-    ├── context/AuthContext.jsx
-    ├── data/mockData.js     mock data
-    ├── hooks/               useApi, useForm
-    ├── utils/               queue math, validation
-    ├── components/          reusable components
-    ├── pages/               one component per route
-    └── styles/theme.css
+├── index.html, vite.config.js, package.json      website
+├── src/                                          React app
+│   ├── api/api.js            fetch() client
+│   ├── components/, pages/, hooks/, context/, styles/
+│   └── utils/                re-exports from shared/
+├── shared/                   validation, queue math, rule numbers (website + server)
+├── server/
+│   ├── .env.example
+│   ├── db/schema.sql         tables, constraints, indexes
+│   ├── db/seed.js            demo data
+│   ├── db/setup.js           npm run db:setup / db:seed
+│   ├── src/
+│   │   ├── index.js          start server + rules timer
+│   │   ├── app.js            middleware and routes
+│   │   ├── config.js         environment variables, checked at start
+│   │   ├── db.js             pool and transactions
+│   │   ├── logger.js         JSON log lines
+│   │   ├── middleware/       auth (session, roles), http (logging, JSON-only, errors)
+│   │   ├── routes/           auth, browse, tickets, dashboard, reviews
+│   │   └── services/         rules.js (workflow engine), views.js, queueData.js
+│   └── test/                 integration tests
+├── docs/api.md               API reference
+├── docs/milestone2-report.md report draft
+├── render.yaml               API deployment
+└── .github/workflows/        Pages deploy, API tests
 ```
-
-## Milestone 2 plan
-
-Replace `request()` in `src/api/api.js` with `fetch()` calls to an Express server, using these endpoints:
-- Accounts: `POST /api/auth/register` (sends SMS code), `POST /api/auth/verify`, `POST /api/auth/resend-code`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`
-- Browsing: `GET /api/shops`, `GET /api/barbers`, `GET /api/barber?id=`
-- Tickets: `GET /api/ticket?id=`, `POST /api/queue/join`, `POST /api/queue/confirm`, `POST /api/queue/leave`
-- Dashboard (owner accounts, own shop only): `GET /api/queue`, `POST /api/queue/update`
-- Reviews: `POST /api/reviews`
-
-The handlers in `api.js` already show what each endpoint returns and which rules it enforces. The data moves into seven MySQL tables: `users` (with a `role` of customer or owner, and a `shop_id` for owners), `phone_verifications`, `shops`, `barbers`, `services`, `queue_entries` and `reviews`. Passwords will be hashed with bcrypt, and the logged-in user kept in a server session. Verification codes will be sent through an SMS gateway; the server will stop returning `demoCode`.
