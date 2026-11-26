@@ -1,0 +1,73 @@
+/*
+ * Builds the Express app. Kept separate from index.js (which listens on a
+ * port) so the integration tests can run the real app in-process.
+ */
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
+import { config } from "./config.js";
+import { pool } from "./db.js";
+import { ApiError } from "./errors.js";
+import { loadUser } from "./middleware/auth.js";
+import { errorHandler, notFound, requestLogger, requireJson } from "./middleware/http.js";
+import authRoutes, { meRoute } from "./routes/auth.js";
+import browseRoutes from "./routes/browse.js";
+import dashboardRoutes from "./routes/dashboard.js";
+import reviewRoutes from "./routes/reviews.js";
+import ticketRoutes from "./routes/tickets.js";
+
+export function createApp() {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxy); // real client IP behind the host's proxy, for rate limits
+
+  app.use(requestLogger);
+  app.use(helmet());
+  // Only the listed frontend origins may call the API with the session cookie.
+  app.use(
+    cors({
+      origin: (origin, done) => done(null, !origin || config.corsOrigins.includes(origin)),
+      credentials: true,
+      methods: ["GET", "POST", "DELETE"],
+      allowedHeaders: ["Content-Type", "Accept"],
+      maxAge: 600,
+    }),
+  );
+  app.use(express.json({ limit: "10kb" }));
+  app.use(cookieParser());
+  app.use(requireJson);
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: 60 * 1000,
+      limit: config.isTest ? 10000 : 300,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      handler: (req, res, next) => next(new ApiError(429, "Too many requests. Slow down and try again in a minute.")),
+    }),
+  );
+
+  // Health check for the hosting platform: also checks the database.
+  app.get("/api/health", async (req, res, next) => {
+    try {
+      await pool.query("SELECT 1");
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use(loadUser);
+  app.use("/api/auth", authRoutes);
+  app.get("/api/me", ...meRoute);
+  app.use("/api", browseRoutes);
+  app.use("/api/reviews", reviewRoutes);
+  app.use("/api", ticketRoutes);
+  app.use("/api", dashboardRoutes);
+
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}

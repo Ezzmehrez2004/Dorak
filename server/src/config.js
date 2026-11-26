@@ -1,0 +1,55 @@
+/*
+ * Server settings, read once from environment variables (see .env.example).
+ * The server refuses to start if a required secret is missing or weak,
+ * instead of silently falling back to an unsafe default.
+ */
+import "dotenv/config";
+
+const env = process.env;
+const NODE_ENV = env.NODE_ENV || "development";
+const isProduction = NODE_ENV === "production";
+const isTest = NODE_ENV === "test";
+
+function required(name) {
+  const value = env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}. Copy server/.env.example to server/.env and fill it in.`);
+  return value;
+}
+
+const jwtSecret = required("JWT_SECRET");
+if (jwtSecret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters. Generate one with: openssl rand -hex 32");
+
+const smsMode = env.SMS_MODE || "demo";
+if (!["demo", "disabled"].includes(smsMode)) throw new Error('SMS_MODE must be "demo" or "disabled".');
+
+const sameSite = (env.COOKIE_SAMESITE || "lax").toLowerCase();
+if (!["lax", "strict", "none"].includes(sameSite)) throw new Error('COOKIE_SAMESITE must be "lax", "strict" or "none".');
+
+export const config = {
+  env: NODE_ENV,
+  isProduction,
+  isTest,
+  port: Number(env.PORT) || 4000,
+  databaseUrl: required(isTest ? "TEST_DATABASE_URL" : "DATABASE_URL"),
+  databaseSsl: env.DATABASE_SSL === "true",
+  jwtSecret,
+  sessionHours: Number(env.SESSION_HOURS) || 8,
+  // Browser origins allowed to call the API with cookies (comma-separated).
+  corsOrigins: (env.CORS_ORIGINS || "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean),
+  cookie: {
+    sameSite,
+    // SameSite=None requires Secure; production is always HTTPS.
+    secure: isProduction || sameSite === "none",
+  },
+  // No SMS gateway is connected yet. "demo": the sign-up code is returned to
+  // the browser and shown in a labeled box. "disabled": sign-up is refused
+  // with a clear message. Codes are never written to the logs.
+  smsMode,
+  // How often the automatic fair-queue rules run in the background (ms).
+  rulesIntervalMs: Number(env.RULES_INTERVAL_MS) || 20000,
+  trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProduction ? 1 : 0,
+  logLevel: env.LOG_LEVEL || (isTest ? "silent" : "info"),
+};

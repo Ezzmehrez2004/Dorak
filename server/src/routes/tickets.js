@@ -1,0 +1,163 @@
+/*
+ * Customer tickets: join a queue, see a ticket, confirm "on my way", leave.
+ * Customers can only see and change their own tickets (checked by user id
+ * in the SQL, so another customer's ticket answers 404, not 403, and
+ * ticket numbers can't be used to probe who is in which queue).
+ */
+import { Router } from "express";
+import { RULES } from "../../../shared/rules.js";
+import { priorityFee, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
+import { validateJoin } from "../../../shared/validation.js";
+import { pool, withTransaction } from "../db.js";
+import { ApiError, assertValid, requireId } from "../errors.js";
+import { requireRole } from "../middleware/auth.js";
+import { barberQueue } from "../services/queueData.js";
+import { applyConfirmationRules, lockBarber, recordEvent, strikeStatus, sweep } from "../services/rules.js";
+import { ticketView } from "../services/views.js";
+
+const router = Router();
+const customer = requireRole("customer");
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Cairo" });
+
+async function ownTicket(db, user, ticketId, lock = false) {
+  const id = requireId(ticketId, "Ticket number");
+  const { rows } = await db.query(
+    `SELECT id, barber_id, status FROM queue_entries WHERE id = $1 AND user_id = $2 ${lock ? "FOR UPDATE" : ""}`,
+    [id, user.id],
+  );
+  if (!rows[0]) throw new ApiError(404, `No ticket #${id} on your account.`);
+  return rows[0];
+}
+
+// GET /api/ticket?id=
+router.get("/ticket", customer, async (req, res, next) => {
+  try {
+    const ticket = await ownTicket(pool, req.user, req.query.id);
+    const now = Date.now();
+    await sweep([ticket.barber_id], now);
+    res.json(await ticketView(pool, ticket.id, now));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/queue/join  { barberId, serviceId, type, acceptFee }
+router.post("/queue/join", customer, async (req, res, next) => {
+  try {
+    const user = req.user;
+    const barberId = requireId(req.body.barberId, "Barber id");
+    const now = Date.now();
+
+    const ticket = await withTransaction(async (client) => {
+      // Everything below runs while holding this barber's lock, so the
+      // priority cap and queue positions can't be raced.
+      const barber = await lockBarber(client, barberId);
+      if (!barber) throw new ApiError(404, `No barber with id ${barberId}.`);
+
+      const services = await client.query("SELECT id FROM services WHERE barber_id = $1", [barberId]);
+      assertValid(validateJoin(req.body, services.rows.map((s) => s.id)));
+
+      const active = await client.query(
+        `SELECT e.id, b.name FROM queue_entries e JOIN barbers b ON b.id = e.barber_id
+          WHERE e.user_id = $1 AND e.status IN ('waiting', 'in_chair')`,
+        [user.id],
+      );
+      if (active.rows[0]) {
+        const { id, name } = active.rows[0];
+        throw new ApiError(409, `You already have ticket #${id} in ${name}'s queue. Leave that queue first.`);
+      }
+
+      const strikes = await strikeStatus(client, user.id, now);
+      if (strikes.blocked && req.body.type !== "priority") {
+        throw new ApiError(
+          403,
+          `After ${strikes.strikes} no-shows, walk-in joining is paused until ${dateFormat.format(new Date(strikes.blockedUntil))}. You can still join as priority.`,
+          { type: "Walk-in is paused on your account. Choose priority." },
+        );
+      }
+
+      await applyConfirmationRules(client, barberId, now);
+      const queue = await barberQueue(client, barberId, now);
+      if (req.body.type === "priority" && waitingPriorityCount(queue) >= RULES.maxPriorityWaiting) {
+        throw new ApiError(
+          409,
+          `${barber.name} already has ${RULES.maxPriorityWaiting} priority customers waiting. Priority opens again when one of them is seated.`,
+          { type: "Priority is full right now. Join as walk-in." },
+        );
+      }
+
+      // The fee is always worked out here; anything the browser sends is ignored.
+      const fee = req.body.type === "priority" ? priorityFee(waitForNewcomer(queue, "walk_in", now)) : 0;
+      const { rows } = await client.query(
+        `INSERT INTO queue_entries (barber_id, service_id, user_id, customer_name, phone, type, priority_fee, joined_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [barberId, Number(req.body.serviceId), user.id, user.name, user.phone, req.body.type, fee, new Date(now)],
+      );
+      const entryId = rows[0].id;
+      await recordEvent(client, {
+        entryId,
+        barberId,
+        actor: "customer",
+        actorUserId: user.id,
+        action: "joined",
+        details: { type: req.body.type, priorityFee: fee },
+        at: now,
+      });
+      // Ask right away if they're already near the front.
+      await applyConfirmationRules(client, barberId, now);
+      return ticketView(client, entryId, now);
+    });
+    res.status(201).json(ticket);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Shared by confirm and leave: lock, check the ticket is waiting, change it, log it.
+function ticketAction({ action, check, update }) {
+  return async (req, res, next) => {
+    try {
+      const now = Date.now();
+      const found = await ownTicket(pool, req.user, req.body.ticketId);
+      const result = await withTransaction(async (client) => {
+        await lockBarber(client, found.barber_id);
+        // Bring the queue up to date first: the deadline may already have passed.
+        await applyConfirmationRules(client, found.barber_id, now);
+        const ticket = await ownTicket(client, req.user, found.id, true);
+        if (ticket.status !== "waiting") throw new ApiError(409, check);
+        await client.query(update, [ticket.id, new Date(now)]);
+        await recordEvent(client, { entryId: ticket.id, barberId: ticket.barber_id, actor: "customer", actorUserId: req.user.id, action, at: now });
+        return ticketView(client, ticket.id, now);
+      });
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+// POST /api/queue/confirm  { ticketId }: "I'm on my way"
+router.post(
+  "/queue/confirm",
+  customer,
+  ticketAction({
+    action: "confirmed",
+    check: "Only waiting tickets can be confirmed.",
+    update: "UPDATE queue_entries SET confirmed_at = $2 WHERE id = $1",
+  }),
+);
+
+// POST /api/queue/leave  { ticketId }: cancel without a strike
+router.post(
+  "/queue/leave",
+  customer,
+  ticketAction({
+    action: "left",
+    check: "Only waiting tickets can be cancelled.",
+    update: "UPDATE queue_entries SET status = 'cancelled', finished_at = $2 WHERE id = $1",
+  }),
+);
+
+export { ownTicket };
+export default router;
