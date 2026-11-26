@@ -2,7 +2,7 @@
   "name": "dorak",
   "private": true,
   "version": "1.0.0",
-  "description": "Dorak: live barber queues and bookings (Milestone 1 frontend, mock data)",
+  "description": "Dorak: live barber queues. React frontend (this folder) and Express + PostgreSQL API (server/)",
   "type": "module",
   "engines": {
     "node": ">=18.0.0"
@@ -10,7 +10,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server:install": "npm --prefix server install",
+    "server:dev": "npm --prefix server run dev",
+    "db:seed": "npm --prefix server run db:seed",
+    "test": "npm --prefix server test"
   },
   "dependencies": {
     "bootstrap": "5.3.3",

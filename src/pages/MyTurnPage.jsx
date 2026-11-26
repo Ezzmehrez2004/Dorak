@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { get, post } from "../api/api.js";
+import { del, get, post } from "../api/api.js";
+import ActivityLog from "../components/ActivityLog.jsx";
 import ReviewForm from "../components/ReviewForm.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/States.jsx";
 import TicketCard from "../components/TicketCard.jsx";
@@ -65,6 +66,19 @@ function LiveTicket({ ticketId }) {
       const result = await post(endpoint, { ticketId: Number(ticketId) });
       setLatest(result);
       setAction({ busy: null, message: successText, kind: "success" });
+    } catch (err) {
+      setAction({ busy: null, message: err.message, kind: "danger" });
+    }
+  };
+
+  const deleteReview = async () => {
+    if (!window.confirm("Delete your review? It will be removed from the barber's profile.")) return;
+    setAction({ busy: "delete-review", message: null, kind: null });
+    try {
+      await del(`/api/reviews/${ticket.reviewId}`);
+      setJustReviewed(false);
+      setAction({ busy: null, message: "Your review was deleted.", kind: "success" });
+      reload();
     } catch (err) {
       setAction({ busy: null, message: err.message, kind: "danger" });
     }
@@ -177,6 +191,13 @@ function LiveTicket({ ticketId }) {
               {ticket.barber.name}'s profile
             </Link>{" "}
             as a verified visit.
+            {ticket.reviewId && (
+              <div className="mt-2">
+                <button type="button" className="btn btn-outline-danger btn-sm" onClick={deleteReview} disabled={!!action.busy}>
+                  {action.busy === "delete-review" ? "Deleting…" : "Delete my review"}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {(ticket.status === "no_show" || ticket.status === "cancelled") && (
@@ -185,6 +206,14 @@ function LiveTicket({ ticketId }) {
           </Link>
         )}
       </div>
+
+      {ticket.history?.length > 0 && (
+        <div className="card dk-card mt-4">
+          <div className="card-body">
+            <ActivityLog events={ticket.history} title="Ticket history" headingId="ticket-history" />
+          </div>
+        </div>
+      )}
     </>
   );
 }

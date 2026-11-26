@@ -81,7 +81,7 @@ export default function LoginPage() {
       </p>
 
       <aside className="dk-demo-note small" aria-label="Demo accounts">
-        <p className="fw-semibold mb-1">Demo accounts (mock data, password demo1234 for all)</p>
+        <p className="fw-semibold mb-1">Demo accounts (seeded in the database, password demo1234 for all)</p>
         <p className="fw-semibold mb-0 mt-2">Customers</p>
         <ul className="mb-1 ps-3">
           <li>01000000001: regular customer with a visit to review</li>
