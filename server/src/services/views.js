@@ -1,0 +1,156 @@
+/*
+ * Builds the JSON the React pages expect. The shapes match the
+ * Milestone 1 mock API exactly, so the pages did not need to change.
+ */
+import { RULES } from "../../../shared/rules.js";
+import { maskName, priorityFee, remainingMinutes, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
+import { activeEntriesByBarber, ENTRY_COLUMNS, rankQueue, toEntry } from "./queueData.js";
+
+const MIN = 60 * 1000;
+const ms = (value) => (value ? new Date(value).getTime() : null);
+
+function shopView(row) {
+  return { id: row.shop_id, name: row.shop_name, area: row.shop_area, address: row.shop_address, hours: row.shop_hours };
+}
+
+// Barbers with their shop, rating and lowest price.
+export async function loadBarbers(db, { barberIds = null, shopId = null } = {}) {
+  const { rows } = await db.query(
+    `SELECT b.id, b.shop_id, b.name, b.specialty, b.years,
+            sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address, sh.hours AS shop_hours,
+            (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM reviews r WHERE r.barber_id = b.id) AS rating,
+            (SELECT COUNT(*) FROM reviews r WHERE r.barber_id = b.id) AS review_count,
+            (SELECT MIN(price) FROM services sv WHERE sv.barber_id = b.id) AS from_price
+       FROM barbers b JOIN shops sh ON sh.id = b.shop_id
+      WHERE ($1::int[] IS NULL OR b.id = ANY($1::int[]))
+        AND ($2::int IS NULL OR b.shop_id = $2)
+      ORDER BY b.id`,
+    [barberIds, shopId],
+  );
+  return rows;
+}
+
+export function barberSummary(row, queue, now) {
+  const walkInWait = waitForNewcomer(queue, "walk_in", now);
+  const priorityWaiting = waitingPriorityCount(queue);
+  return {
+    id: row.id,
+    shopId: row.shop_id,
+    name: row.name,
+    specialty: row.specialty,
+    years: row.years,
+    shop: shopView(row),
+    rating: row.rating === null ? null : Number(row.rating),
+    reviewCount: row.review_count,
+    queueLength: queue.length,
+    waitMinutes: walkInWait,
+    priorityWaitMinutes: waitForNewcomer(queue, "priority", now),
+    priorityFee: priorityFee(walkInWait),
+    priorityWaiting,
+    priorityLimit: RULES.maxPriorityWaiting,
+    priorityFull: priorityWaiting >= RULES.maxPriorityWaiting,
+    fromPrice: row.from_price,
+  };
+}
+
+// Summaries with live queues for many barbers in two queries.
+export async function barberSummaries(db, filter, now) {
+  const rows = await loadBarbers(db, filter);
+  const byBarber = await activeEntriesByBarber(db, rows.map((r) => r.id));
+  return rows.map((row) => {
+    const queue = rankQueue(byBarber.get(row.id), now);
+    return { row, queue, summary: barberSummary(row, queue, now) };
+  });
+}
+
+export function confirmState(entry, now) {
+  if (entry.status !== "waiting") return null;
+  if (entry.confirmedAt) return { state: "confirmed" };
+  if (entry.confirmRequestedAt) {
+    const deadline = entry.confirmRequestedAt + RULES.confirmWindowMinutes * MIN;
+    return { state: "asked", deadline, minutesLeft: Math.max(0, Math.ceil((deadline - now) / MIN)) };
+  }
+  return { state: "not_yet" };
+}
+
+// What anyone may see about a queue entry: first name and initial only.
+export function publicQueueEntry(e) {
+  return {
+    id: e.id,
+    displayName: maskName(e.customerName),
+    serviceName: e.serviceName,
+    type: e.type,
+    status: e.status,
+    position: e.position,
+    waitMinutes: e.waitMinutes,
+  };
+}
+
+const EVENT_TEXT = {
+  joined: (d) => `Joined as ${d.type === "priority" ? `priority (${d.priorityFee} EGP)` : "walk-in"}`,
+  confirm_requested: (d) => `Asked to confirm "on my way" (${d.windowMinutes} min to answer)`,
+  confirmed: () => "Confirmed they are on the way",
+  moved_back: (d) => `Moved to the back: no confirmation in time (${d.movesLeft} more means no-show)`,
+  auto_no_show: () => "Marked no-show automatically: missed the confirmation twice",
+  left: () => "Left the queue (no strike)",
+  seated: () => "Seated in the chair",
+  served: () => "Marked as served",
+  no_show: () => "Marked as no-show by the shop",
+};
+
+export function eventView(row) {
+  const describe = EVENT_TEXT[row.action];
+  return {
+    id: row.id,
+    entryId: row.entry_id,
+    action: row.action,
+    actor: row.actor,
+    text: describe ? describe(row.details || {}) : row.action,
+    at: ms(row.created_at),
+    ...(row.customer_name ? { customerName: row.customer_name } : {}),
+    ...(row.barber_name ? { barberName: row.barber_name } : {}),
+  };
+}
+
+// A customer's own ticket, with live position and its event history.
+export async function ticketView(db, entryId, now) {
+  const { rows } = await db.query(
+    `SELECT ${ENTRY_COLUMNS},
+            b.name AS barber_name, sh.id AS shop_id, sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address,
+            EXISTS (SELECT 1 FROM reviews r WHERE r.queue_entry_id = e.id) AS has_review,
+            (SELECT r.id FROM reviews r WHERE r.queue_entry_id = e.id) AS review_id
+       FROM queue_entries e
+       JOIN services s ON s.id = e.service_id
+       JOIN barbers b ON b.id = e.barber_id
+       JOIN shops sh ON sh.id = b.shop_id
+      WHERE e.id = $1`,
+    [entryId],
+  );
+  const row = rows[0];
+  const entry = toEntry(row);
+  const byBarber = await activeEntriesByBarber(db, [entry.barberId]);
+  const inQueue = rankQueue(byBarber.get(entry.barberId), now).find((e) => e.id === entry.id);
+  const events = await db.query("SELECT * FROM queue_events WHERE entry_id = $1 ORDER BY id", [entryId]);
+
+  return {
+    id: entry.id,
+    customerName: entry.customerName,
+    type: entry.type,
+    status: entry.status,
+    priorityFee: entry.priorityFee,
+    serviceName: entry.serviceName,
+    duration: entry.duration,
+    joinedAt: entry.joinedAt,
+    position: inQueue ? inQueue.position : null,
+    peopleAhead: inQueue ? inQueue.position - 1 : null,
+    waitMinutes: inQueue ? inQueue.waitMinutes : null,
+    remainingMinutes: entry.status === "in_chair" ? remainingMinutes(entry, now) : null,
+    confirm: confirmState(entry, now),
+    movedBack: entry.movedBack,
+    barber: { id: entry.barberId, name: row.barber_name },
+    shop: { id: row.shop_id, name: row.shop_name, area: row.shop_area, address: row.shop_address },
+    hasReview: row.has_review,
+    reviewId: row.review_id,
+    history: events.rows.map(eventView),
+  };
+}

@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { get, post } from "../api/api.js";
 
 /*
- * Keeps track of the logged-in customer for the whole app.
+ * Keeps track of the logged-in user for the whole app.
  *   const { user, loading, login, register, verifyCode, resendCode, logout } = useAuth();
- * In Milestone 1 the "session" is mock (see api.js); in Milestone 2 the
- * same calls go to the Express auth endpoints.
+ * Each call goes to the Express auth endpoints; the session itself is an
+ * httpOnly cookie set by the server, so this code never sees a token.
  */
 const AuthContext = createContext(null);
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { get, post } from "../api/api.js";
+import ActivityLog from "../components/ActivityLog.jsx";
 import QueueList from "../components/QueueList.jsx";
 import { ErrorState, LoadingState } from "../components/States.jsx";
 import WaitBadge from "../components/WaitBadge.jsx";
@@ -114,6 +115,20 @@ export default function DashboardPage() {
               </section>
             </div>
           ))}
+        </div>
+      )}
+
+      {queue.data && (
+        <div className="card dk-card mt-4">
+          <div className="card-body">
+            <ActivityLog
+              events={queue.data.activity}
+              title="Recent activity"
+              headingId="activity-heading"
+              showNames
+              emptyText="No queue changes yet."
+            />
+          </div>
         </div>
       )}
     </div>

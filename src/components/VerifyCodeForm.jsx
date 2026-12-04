@@ -5,8 +5,9 @@ import FormField from "./FormField.jsx";
 
 /*
  * Second step of sign-up: enter the 6-digit SMS code.
- * MOCK (Milestone 1): no SMS is sent, so the code is shown in a labeled
- * demo box. Milestone 2 sends it through an SMS gateway instead.
+ * No SMS gateway is connected yet. When the server runs with SMS_MODE=demo
+ * it returns the code as `demoCode`, and it is shown in a labeled demo box.
+ * In any other mode the server never returns the code and the box is hidden.
  */
 export default function VerifyCodeForm({ pending: initialPending, onVerified, onChangeNumber }) {
   const { verifyCode, resendCode } = useAuth();
@@ -81,12 +82,14 @@ export default function VerifyCodeForm({ pending: initialPending, onVerified, on
           We sent a 6-digit code to <strong>{pending.phoneMasked}</strong>. It expires in 10 minutes.
         </p>
 
-        <div className="dk-demo-note small mb-3" role="note">
-          <p className="fw-semibold mb-1">Demo build: no SMS is sent</p>
-          <p className="mb-0">
-            Your code is <span className="dk-demo-code">{pending.demoCode}</span>
-          </p>
-        </div>
+        {pending.demoCode && (
+          <div className="dk-demo-note small mb-3" role="note">
+            <p className="fw-semibold mb-1">Demo server: no SMS is sent</p>
+            <p className="mb-0">
+              Your code is <span className="dk-demo-code">{pending.demoCode}</span>
+            </p>
+          </div>
+        )}
 
         <div aria-live="polite">
           {notice && (
