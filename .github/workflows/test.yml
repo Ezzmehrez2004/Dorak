@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: npm ci
       - run: npm ci --prefix server
       - run: npm test --prefix server
-      - run: npm install && npm run build
+      - run: npm run build

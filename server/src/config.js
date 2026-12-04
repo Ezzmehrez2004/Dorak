@@ -25,6 +25,9 @@ if (!["demo", "disabled"].includes(smsMode)) throw new Error('SMS_MODE must be "
 const sameSite = (env.COOKIE_SAMESITE || "lax").toLowerCase();
 if (!["lax", "strict", "none"].includes(sameSite)) throw new Error('COOKIE_SAMESITE must be "lax", "strict" or "none".');
 
+const demoResetToken = env.DEMO_RESET_TOKEN || null;
+if (demoResetToken && demoResetToken.length < 32) throw new Error("DEMO_RESET_TOKEN must be at least 32 characters, or unset.");
+
 export const config = {
   env: NODE_ENV,
   isProduction,
@@ -52,4 +55,6 @@ export const config = {
   rulesIntervalMs: Number(env.RULES_INTERVAL_MS) || 20000,
   trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProduction ? 1 : 0,
   logLevel: env.LOG_LEVEL || (isTest ? "silent" : "info"),
+  // Demo sites only: enables POST /api/demo/reset (see routes/demo.js).
+  demoResetToken,
 };

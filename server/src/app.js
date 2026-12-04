@@ -15,6 +15,7 @@ import { errorHandler, notFound, requestLogger, requireJson } from "./middleware
 import authRoutes, { meRoute } from "./routes/auth.js";
 import browseRoutes from "./routes/browse.js";
 import dashboardRoutes from "./routes/dashboard.js";
+import demoRoutes from "./routes/demo.js";
 import reviewRoutes from "./routes/reviews.js";
 import ticketRoutes from "./routes/tickets.js";
 
@@ -66,6 +67,7 @@ export function createApp() {
   app.use("/api/reviews", reviewRoutes);
   app.use("/api", ticketRoutes);
   app.use("/api", dashboardRoutes);
+  app.use("/api/demo", demoRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

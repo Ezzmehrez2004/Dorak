@@ -1,9 +1,7 @@
--- Dorak database schema (PostgreSQL 14+).
--- Run with `npm run db:setup`. Drops and recreates every table, so it is
--- safe to run again on a development or demo database (never on real data).
-
-DROP TABLE IF EXISTS queue_events, reviews, queue_entries, services, barbers,
-  phone_verifications, users, shops CASCADE;
+-- Dorak database schema (PostgreSQL 14+): migration 1 of 2.
+-- Netlify applies the files in this folder, in name order, on deploy.
+-- Locally, `npm run db:seed` applies them to a fresh database.
+-- Never edit a migration after it has been deployed: add a new one.
 
 -- A barbershop. Owner accounts belong to exactly one shop.
 CREATE TABLE shops (

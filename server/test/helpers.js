@@ -9,7 +9,7 @@ export { pool };
 export const PASSWORD = "demo1234";
 
 // Fresh schema and demo data before each test, so tests don't depend on each other.
-export const resetDb = () => setupDatabase({ withSeed: true });
+export const resetDb = () => setupDatabase();
 
 // A supertest agent keeps cookies between requests, like a browser.
 export async function loginAs(phone, password = PASSWORD) {

@@ -41,9 +41,11 @@ const serviceTemplates = [
   ["Haircut and beard", 40, 200],
 ];
 
-export async function seed(client, now = Date.now()) {
+// `client` only needs query(text, params). Tables must be empty.
+// `passwordHash` lets the SQL export reuse a hash so its output is stable.
+export async function seed(client, now = Date.now(), { passwordHash = null } = {}) {
   const at = (minutesAgo) => new Date(now - minutesAgo * MIN);
-  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const hash = passwordHash || (await bcrypt.hash(DEMO_PASSWORD, 10));
 
   for (const s of shops) await client.query("INSERT INTO shops (name, area, address, hours) VALUES ($1, $2, $3, $4)", s);
   for (const [role, shopId, name, phone] of users) {
