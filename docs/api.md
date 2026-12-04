@@ -151,3 +151,14 @@ Errors: 400 (rating 1 to 5, comment up to 300 characters), 403 visit not served 
 
 ### `GET /api/health`
 **200** `{ "ok": true }` when the server can reach the database. Used by the hosting platform.
+
+---
+
+## Demo site only
+
+### `POST /api/demo/reset`
+Deletes **all** data (including sign-ups) and reloads the demo data, so queues look live again before a presentation. The route exists only when the server has `DEMO_RESET_TOKEN` set (32+ characters); otherwise it answers 404 like any unknown path.
+
+Headers: `Content-Type: application/json`, `X-Demo-Reset-Token: <token>`. Body: `{}`.
+
+**200** `{ "ok": true, "message": "Demo data reloaded. …" }`. **403** wrong or missing token (compared in constant time). **429** more than 5 tries in 15 minutes.

@@ -21,8 +21,8 @@ Team: Ezz Mehrez (900221023), Ahmed Kamal (900222715). Repository: `ezzmehrez200
 7. Every change is written to `queue_events` with the actor (customer, owner or system) and the reason.
 
 **Algorithm.** `applyConfirmationRules()` in `server/src/services/rules.js` loads a barber's active tickets, orders them with the same `orderQueue()` the website uses (in the chair, then priority, then walk-in, each by arrival time), and walks the first two positions. It asks, moves back or marks a no-show, writing the event in the same transaction. A move-back changes the order, so it starts again from the top (with a loop guard). The function runs:
-- before every read of a queue or ticket, so a page is never stale even if the host has paused background timers, and
-- every 20 seconds on a background timer, for quiet periods.
+- before every read of a queue or ticket, so a page is never stale. On Netlify, where the API is a serverless function with no background timer, this is the only trigger, and
+- every 20 seconds on a background timer when the API runs as a normal Node server (local development).
 
 **Why this is more than CRUD.** No single request creates these changes. Time passing does, and the outcome depends on the state of the whole queue. Correctness under concurrency matters. Every queue change for a barber takes that barber's row lock (`SELECT … FOR UPDATE`) inside a transaction, so reading the queue and acting on it can't be interleaved with another request. Two partial unique indexes (one active ticket per customer, one person in the chair per barber) are a last line of defence in the database itself.
 
@@ -56,14 +56,20 @@ Team: Ezz Mehrez (900221023), Ahmed Kamal (900222715). Repository: `ezzmehrez200
 - The first way of mounting the customer and owner routers used a hand-written dispatcher that rewrote `req.url`. It was replaced with role checks on each route, which are simpler and harder to get wrong.
 - One generated test assumed "served today" starts at 0, but the seed data contains visits from earlier the same day, so the test failed. The test was corrected to check that the count goes up by one. The code was right; the test's assumption was wrong.
 - The seed data at first recorded only "joined" events for finished visits, so the audit trail looked incomplete. Seat, serve and no-show events were added.
+- The demo data is exported from `seed.js` to a SQL migration so Netlify can load it on deploy. The first export broke the bcrypt hash: placeholders were replaced one by one, so the `$2a$10$` inside the hash was itself rewritten. It was changed to a single-pass replacement, and a test now checks the migration matches `seed.js`.
+
+**Deployment problems (Netlify, 4 December):**
+- First deploy: the API failed to start because the function bundle couldn't find the server's packages (they were only in `server/package.json`). Fixed by listing them in the root `package.json`.
+- Second deploy: it failed again because `light-my-request` (used to pass requests into Express) depends on an ESM-only package that the function runtime couldn't `require()`. The local tests passed on a newer Node version, so they didn't catch it. The wrapper now starts Express on a private port and forwards requests to it, with no extra packages.
+- A scheduled function ran the queue rules every 5 minutes. It woke the database each time and used up the free plan's credits, so the third deploy (with both fixes, and the scheduled function removed) was skipped by Netlify for lack of credits. **Lesson:** on a credit-based host, background jobs cost money even when nobody uses the site. The rules already run on every read, so the scheduled function wasn't needed.
 
 **How the output was verified:**
-- 52 integration tests against a real PostgreSQL 16 database, run 3 times in a row with no failures (to check the concurrency tests aren't flaky). They also run on GitHub Actions.
+- 56 integration tests against a real PostgreSQL 16 database. The original 52 ran 3 times in a row with no failures, to check the concurrency tests aren't flaky. They also run on GitHub Actions. The 4 added later cover the demo reset, the demo-data migration and the Netlify Function wrapper.
 - A browser run (Playwright) of sign-up with the code, joining, confirming, the owner dashboard showing the activity, posting and deleting a review, and the error state with the API stopped.
 - **[TEAM]** Add your own checks: what you read line by line, what you tested by hand, and anything you found and fixed. Give commit links.
 
 **Limits of the AI output the team should know about:**
-- It can't confirm that the hosted deployment works. The team has to deploy and test it.
+- Local tests didn't catch two deployment failures (missing packages, a module format problem in the function runtime). Only the real deploy showed them. **[TEAM]** Confirm the live site works end to end before the demo.
 - **[TEAM]** Add anything you disagreed with, or that you found wrong later.
 
 ## 3. Individual contributions
@@ -83,4 +89,6 @@ Team: Ezz Mehrez (900221023), Ahmed Kamal (900222715). Repository: `ezzmehrez200
 - **The rules sweep scales with the number of barbers.** It locks barbers one at a time; fine for a few shops, but a large deployment would need a job queue and would check only queues near a deadline.
 - **Times are fixed to Cairo** for "served today" and the walk-in pause date.
 - **Priority fee formula** (20 EGP + 5 EGP per 15 minutes of wait, capped at 150) is an untested business assumption.
-- **Cross-site cookies on GitHub Pages:** browsers that block third-party cookies won't keep the login. Netlify with an `/api` proxy avoids this.
+- **Hosting cost.** The free Netlify plan has a small monthly credit budget. Deploys and database compute both use it, and it ran out during deployment. Production use would need a paid plan, or a host whose database doesn't bill per wake-up.
+- **Rate limits are per function instance.** On serverless hosting each instance keeps its own counters, so the limits are weaker than on a single server. A shared store (database or Redis) would fix this.
+- **Demo reset route.** `POST /api/demo/reset` wipes all data. It is protected by a secret token and only exists when `DEMO_RESET_TOKEN` is set, but it must never be enabled on a site with real users.
