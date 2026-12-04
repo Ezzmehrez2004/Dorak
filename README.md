@@ -14,7 +14,7 @@ Milestone 1 was the React frontend on mock data. Milestone 2 replaces the mock w
 
 > Update this table with each member's Milestone 2 work before submitting.
 
-**Live site:** see [Deployment](#deployment) (Render + Neon, free).
+**Live site:** see [Deployment](#deployment) (Vercel + Neon, free).
 
 > **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
 
@@ -111,7 +111,7 @@ All settings live in environment variables; `server/.env.example` lists them wit
 | `COOKIE_SAMESITE` | `lax` (frontend proxies `/api`) or `none` (frontend on another site, HTTPS only) |
 | `SMS_MODE` | `demo` shows the sign-up code on screen; `disabled` refuses sign-ups |
 | `RULES_INTERVAL_MS` | How often the fair-queue rules run in the background (local server only) |
-| `STATIC_DIR` | Folder of the built website to serve from the API server (`../dist` on Render) |
+| `STATIC_DIR` | Folder of the built website to serve from the API server (`../dist` for a single-server host such as Render; not used on Vercel) |
 | `DEMO_RESET_TOKEN` | Demo sites only: enables `POST /api/demo/reset` (see Deployment). Leave empty anywhere with real users |
 | `PORT`, `NODE_ENV`, `LOG_LEVEL` | Usual server settings |
 
@@ -286,25 +286,37 @@ Supporting modules:
 
 ## Deployment
 
-### Hosted demo: Render (free) + Neon (free)
+### Hosted demo: Vercel (free) + Neon (free)
 
-The whole app runs as **one free Render web service**: the Express API also serves the built React site (`STATIC_DIR`), so the session cookie is first-party. The database is a **free Neon PostgreSQL**. Neither needs a credit card, and Neon's free database doesn't expire.
+The site runs on **Vercel's free Hobby plan** and the database is a **free Neon PostgreSQL**. Neither needs a credit card, neither sleeps, and Neon's free database doesn't expire.
 
-1. **Database:** sign in at https://neon.tech with GitHub and create a project (any name, closest region). Copy the **connection string** (`postgresql://…?sslmode=require`).
-2. **Website + API:** sign in at https://render.com with GitHub. Choose **New → Blueprint**, pick this repository and branch, and Render reads `render.yaml`. Paste the Neon string when it asks for `DATABASE_URL`, then select **Apply**.
-3. Wait for the first deploy (about 3–5 minutes). On every start, `npm start --prefix server` runs `db/migrate.js`. On the first start that creates the tables and loads the demo data; after that it only applies new migrations and never deletes data.
+- `vercel.json` builds the React site into `dist/` and sends every `/api/*` request to `api/index.js`.
+- `api/index.js` runs the same Express app (`server/src/app.js`) as one Vercel Function. The website and the API share one domain, so the session cookie is first-party.
+- On each cold start, `api/index.js` runs `server/db/migrate.js`. The first time, that creates the tables and loads the demo data; after that it only applies new migrations and never deletes data.
 
-`render.yaml` generates `JWT_SECRET` and `DEMO_RESET_TOKEN` (visible in the service's **Environment** tab).
+Steps:
 
-**Free-plan behaviour:** the Render service sleeps after 15 minutes without visitors. The next visit takes about 30–60 seconds while it wakes up; after that it is normal speed.
+1. **Database:** sign in at https://neon.tech with GitHub and create a project. Copy the **connection string** and remove `&channel_binding=require` from the end, so it ends with `?sslmode=require`.
+2. **Website + API:** sign in at https://vercel.com with GitHub (Hobby plan). Choose **Add New → Project**, import this repository, and keep the detected settings.
+3. Under **Environment Variables**, add:
+   - `DATABASE_URL`: the Neon string.
+   - `JWT_SECRET`: 32 or more random characters (`openssl rand -hex 32`).
+   - `DEMO_RESET_TOKEN` (optional): 32 or more random characters. It enables the reset below.
+4. Select **Deploy**. Pushes to the production branch redeploy automatically.
 
 **Fresh demo data** (also deletes sign-ups made since):
 
 ```bash
-curl -X POST https://YOUR-SERVICE.onrender.com/api/demo/reset \
+curl -X POST https://YOUR-PROJECT.vercel.app/api/demo/reset \
      -H "Content-Type: application/json" \
-     -H "X-Demo-Reset-Token: <DEMO_RESET_TOKEN from Render>" -d '{}'
+     -H "X-Demo-Reset-Token: <DEMO_RESET_TOKEN>" -d '{}'
 ```
+
+On Vercel there is no background timer: the fair-queue rules run before every queue read, which is enough because nobody sees a queue without reading it.
+
+### Render (needs a card)
+
+`render.yaml` runs the app as a single Render web service, with Express also serving `dist/` (`STATIC_DIR`). Render asks for card details even for its free plan, so the hosted demo uses Vercel instead.
 
 ### Netlify (also supported)
 
@@ -344,11 +356,13 @@ dorak/
 │   │   ├── routes/           auth, browse, tickets, dashboard, reviews, demo
 │   │   └── services/         rules.js (workflow engine), views.js, queueData.js
 │   └── test/                 integration tests
+├── api/index.js              the API as a Vercel Function (hosted demo)
+├── vercel.json               Vercel build and /api routing
 ├── netlify/
 │   ├── functions/api.mjs     the API as a Netlify Function
-│   └── database/migrations/  tables, then demo data (applied on deploy)
+│   └── database/migrations/  tables, then demo data (applied by migrate.js on every host)
 ├── netlify.toml              build, function and /api routing
-├── render.yaml               Render blueprint (free web service)
+├── render.yaml               Render blueprint (alternative host; Render asks for a card)
 ├── docs/api.md               API reference
 ├── docs/milestone2-report.md report draft
 └── .github/workflows/        Pages deploy, API tests
