@@ -3,8 +3,9 @@
 # schema and demo data in netlify/database/migrations, applied on deploy).
 
 [build]
-  # The API's own dependencies live in server/, so install them too.
-  command = "npm ci --prefix server && npm run build"
+  # Netlify installs the root package.json, which also lists the API's
+  # runtime packages, so the function bundle can find them.
+  command = "npm run build"
   publish = "dist"
 
 [build.environment]
