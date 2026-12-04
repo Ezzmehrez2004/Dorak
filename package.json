@@ -27,7 +27,6 @@
     "express-rate-limit": "7.5.0",
     "helmet": "8.0.0",
     "jsonwebtoken": "9.0.2",
-    "light-my-request": "6.8.1",
     "pg": "8.13.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",

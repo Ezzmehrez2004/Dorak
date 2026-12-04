@@ -53,7 +53,8 @@ export const config = {
   smsMode,
   // How often the automatic fair-queue rules run in the background (ms).
   rulesIntervalMs: Number(env.RULES_INTERVAL_MS) || 20000,
-  trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProduction ? 1 : 0,
+  // A number of proxy hops, or an Express keyword such as "loopback".
+  trustProxy: env.TRUST_PROXY ? (/^\d+$/.test(env.TRUST_PROXY) ? Number(env.TRUST_PROXY) : env.TRUST_PROXY) : isProduction ? 1 : 0,
   logLevel: env.LOG_LEVEL || (isTest ? "silent" : "info"),
   // Demo sites only: enables POST /api/demo/reset (see routes/demo.js).
   demoResetToken,

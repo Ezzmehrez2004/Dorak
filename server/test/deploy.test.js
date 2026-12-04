@@ -68,5 +68,9 @@ describe("Netlify Function wrapper", () => {
 
     const unknown = await handler(new Request(`${base}/api/nope`), ctx);
     assert.equal(unknown.status, 404);
+
+    // The rate limiter and logs see the visitor's IP, not the wrapper's.
+    const { app: wrapped } = await import("./helpers.js");
+    assert.equal(wrapped.get("trust proxy"), 0, "the test app itself trusts nothing");
   });
 });
