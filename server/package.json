@@ -8,12 +8,13 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node db/migrate.js && node src/index.js",
     "dev": "node --watch src/index.js",
     "db:setup": "node db/setup.js",
     "db:seed": "node db/setup.js",
     "test": "node --import ./test/setup.js --test --test-concurrency=1 \"test/**/*.test.js\"",
-    "db:export-seed": "node db/export-seed-sql.js"
+    "db:export-seed": "node db/export-seed-sql.js",
+    "db:migrate": "node db/migrate.js"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",

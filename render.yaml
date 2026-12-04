@@ -1,0 +1,31 @@
+# Render blueprint: the whole app (website + API) as ONE free web service.
+# The database is a free Neon PostgreSQL (neon.tech): paste its connection
+# string when Render asks for DATABASE_URL. See README, "Deployment".
+services:
+  - type: web
+    name: dorak
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm ci --prefix server && npm run build
+    # Applies any new migrations (tables, demo data), then starts the API.
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Render asks for it: the Neon connection string
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_RESET_TOKEN
+        generateValue: true # shown in Render's Environment tab; used to refresh the demo data
+      - key: STATIC_DIR
+        value: ../dist # serve the React site from this same service
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: SMS_MODE
+        value: demo

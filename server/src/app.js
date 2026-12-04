@@ -2,6 +2,7 @@
  * Builds the Express app. Kept separate from index.js (which listens on a
  * port) so the integration tests can run the real app in-process.
  */
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -68,6 +69,15 @@ export function createApp() {
   app.use("/api", ticketRoutes);
   app.use("/api", dashboardRoutes);
   app.use("/api/demo", demoRoutes);
+
+  // Optional: serve the built React site (dist/) from this same server, so
+  // one free web service hosts everything. Set STATIC_DIR to enable it.
+  if (config.staticDir) {
+    const dir = path.resolve(config.staticDir);
+    app.use(express.static(dir, { index: false, maxAge: "1h" }));
+    // Any other GET outside /api is a React route: send the app.
+    app.get(/^\/(?!api(\/|$)).*/, (req, res) => res.sendFile(path.join(dir, "index.html")));
+  }
 
   app.use(notFound);
   app.use(errorHandler);

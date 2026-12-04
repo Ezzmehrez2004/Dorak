@@ -14,7 +14,7 @@ Milestone 1 was the React frontend on mock data. Milestone 2 replaces the mock w
 
 > Update this table with each member's Milestone 2 work before submitting.
 
-**Live site:** https://dorak-barber.netlify.app (website, API and database on one Netlify site; see [Deployment](#deployment)). The old GitHub Pages address, https://ezzmehrez2004.github.io/Dorak/, forwards there.
+**Live site:** see [Deployment](#deployment) (Render + Neon, free).
 
 > **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
 
@@ -90,7 +90,8 @@ Open http://localhost:5173. `npm run db:seed` drops Dorak's tables and re-applie
 | --- | --- |
 | `npm run dev` | Start the website (Vite) on port 5173 |
 | `npm run server:dev` | Start the API on port 4000, restarting on file changes |
-| `npm run db:seed` | Recreate the tables and load the demo data (from the migrations) |
+| `npm run db:seed` | Development: wipe and recreate the tables and demo data (from the migrations) |
+| `npm run db:migrate --prefix server` | Apply only migrations not applied yet; never deletes (runs on every hosted start) |
 | `npm run db:export-seed --prefix server` | Regenerate the demo-data migration after editing `server/db/seed.js` |
 | `npm test` | Run the API integration tests (uses `TEST_DATABASE_URL`) |
 | `npm run build` | Build the website into `dist/` |
@@ -110,6 +111,7 @@ All settings live in environment variables; `server/.env.example` lists them wit
 | `COOKIE_SAMESITE` | `lax` (frontend proxies `/api`) or `none` (frontend on another site, HTTPS only) |
 | `SMS_MODE` | `demo` shows the sign-up code on screen; `disabled` refuses sign-ups |
 | `RULES_INTERVAL_MS` | How often the fair-queue rules run in the background (local server only) |
+| `STATIC_DIR` | Folder of the built website to serve from the API server (`../dist` on Render) |
 | `DEMO_RESET_TOKEN` | Demo sites only: enables `POST /api/demo/reset` (see Deployment). Leave empty anywhere with real users |
 | `PORT`, `NODE_ENV`, `LOG_LEVEL` | Usual server settings |
 
@@ -284,29 +286,37 @@ Supporting modules:
 
 ## Deployment
 
-Everything runs on one Netlify site, so the session cookie is first-party and no CORS setup is needed:
+### Hosted demo: Render (free) + Neon (free)
 
-| Part | Where | How |
-| --- | --- | --- |
-| Website | `dist/` on Netlify's CDN | `npm run build` |
-| API | Netlify Function `netlify/functions/api.mjs` | Starts the unchanged Express app on a private port and forwards each `/api/*` request to it (`netlify.toml` routes `/api/*` there, before the single-page-app catch-all) |
-| Database | Netlify Database (managed PostgreSQL) | Provisioned because `@netlify/database` is a dependency. The migrations in `netlify/database/migrations/` are applied before each production deploy is published |
+The whole app runs as **one free Render web service**: the Express API also serves the built React site (`STATIC_DIR`), so the session cookie is first-party. The database is a **free Neon PostgreSQL**. Neither needs a credit card, and Neon's free database doesn't expire.
 
-**Environment variables on Netlify** (Project configuration, Environment variables): `JWT_SECRET` (required) and `DEMO_RESET_TOKEN` (demo only). The function fills in the rest: `DATABASE_URL` from Netlify Database, `NODE_ENV=production`, `COOKIE_SAMESITE=lax`, `SMS_MODE=demo`.
+1. **Database:** sign in at https://neon.tech with GitHub and create a project (any name, closest region). Copy the **connection string** (`postgresql://…?sslmode=require`).
+2. **Website + API:** sign in at https://render.com with GitHub. Choose **New → Blueprint**, pick this repository and branch, and Render reads `render.yaml`. Paste the Neon string when it asks for `DATABASE_URL`, then select **Apply**.
+3. Wait for the first deploy (about 3–5 minutes). On every start, `npm start --prefix server` runs `db/migrate.js`. On the first start that creates the tables and loads the demo data; after that it only applies new migrations and never deletes data.
 
-**Deploy:** `npx netlify-cli deploy --build --prod`, or connect the repository in Netlify for automatic deploys. Each production deploy uses Netlify credits, and so does database compute while the site is in use. On the free plan, avoid deploying more than needed.
+`render.yaml` generates `JWT_SECRET` and `DEMO_RESET_TOKEN` (visible in the service's **Environment** tab).
 
-**Fresh demo data before a presentation.** Queues seeded days earlier look stale (someone "in the chair" for 3 days). This reloads the demo data without a deploy, and also deletes sign-ups made since:
+**Free-plan behaviour:** the Render service sleeps after 15 minutes without visitors. The next visit takes about 30–60 seconds while it wakes up; after that it is normal speed.
+
+**Fresh demo data** (also deletes sign-ups made since):
 
 ```bash
-curl -X POST https://dorak-barber.netlify.app/api/demo/reset \
+curl -X POST https://YOUR-SERVICE.onrender.com/api/demo/reset \
      -H "Content-Type: application/json" \
-     -H "X-Demo-Reset-Token: <value of DEMO_RESET_TOKEN in Netlify>" -d '{}'
+     -H "X-Demo-Reset-Token: <DEMO_RESET_TOKEN from Render>" -d '{}'
 ```
 
-**GitHub Pages:** it can only serve static files, so `.github/workflows/pages.yml` publishes a page that forwards every path to the Netlify site.
+### Netlify (also supported)
 
-**Other hosts:** the API also runs as a normal Node server (`npm start --prefix server`) anywhere with PostgreSQL. Set the variables from `server/.env.example`, run `npm run db:seed` once, and route `/api` to it.
+`netlify.toml`, `netlify/functions/api.mjs` and Netlify Database run the same app on Netlify. The migrations in `netlify/database/migrations/` are applied on deploy. It was set up at https://dorak-barber.netlify.app, but the free plan's monthly credits ran out during setup (deploys and database compute both use credits), so the hosted API there is not current. See the report.
+
+### GitHub Pages
+
+Pages can only serve static files, so `.github/workflows/pages.yml` publishes a page that forwards every path to the hosted site.
+
+### Any other host
+
+Run `npm ci && npm ci --prefix server && npm run build`, then `npm start --prefix server` with the variables from `server/.env.example` (plus `STATIC_DIR=../dist` to serve the website too).
 
 ## Project structure
 
@@ -322,7 +332,8 @@ dorak/
 │   ├── .env.example
 │   ├── db/seed.js            demo data (source of truth)
 │   ├── db/export-seed-sql.js writes seed.js as a SQL migration
-│   ├── db/setup.js           npm run db:seed: apply the migrations locally
+│   ├── db/migrate.js         apply new migrations (safe, runs on start)
+│   ├── db/setup.js           npm run db:seed: wipe and rebuild (development)
 │   ├── src/
 │   │   ├── index.js          start server + rules timer
 │   │   ├── app.js            middleware and routes
@@ -337,6 +348,7 @@ dorak/
 │   ├── functions/api.mjs     the API as a Netlify Function
 │   └── database/migrations/  tables, then demo data (applied on deploy)
 ├── netlify.toml              build, function and /api routing
+├── render.yaml               Render blueprint (free web service)
 ├── docs/api.md               API reference
 ├── docs/milestone2-report.md report draft
 └── .github/workflows/        Pages deploy, API tests

@@ -1,23 +1,18 @@
 /*
- * npm run db:seed  -> drop Dorak's tables, then apply every migration in
- *                     netlify/database/migrations (tables, then demo data).
- * The same files are applied by Netlify on deploy, so local and hosted
- * databases match.
- * WARNING: drops existing tables. Use only on a development or test database.
+ * npm run db:seed  -> DEVELOPMENT ONLY: drop Dorak's tables, then apply
+ *                     every migration in netlify/database/migrations
+ *                     (tables, then demo data) through db/migrate.js.
+ * The same files are applied on deploy, so local and hosted databases match.
+ * WARNING: drops existing tables. Never run it against a live site.
  */
-import fs from "node:fs/promises";
-import { pool, withTransaction } from "../src/db.js";
+import { pool } from "../src/db.js";
+import { migrate } from "./migrate.js";
 
-const MIGRATIONS = new URL("../../netlify/database/migrations/", import.meta.url);
-const TABLES = "queue_events, reviews, queue_entries, services, barbers, phone_verifications, users, shops";
+const TABLES = "queue_events, reviews, queue_entries, services, barbers, phone_verifications, users, shops, schema_migrations";
 
 export async function setupDatabase() {
-  const files = (await fs.readdir(MIGRATIONS)).filter((f) => f.endsWith(".sql")).sort();
-  await withTransaction(async (client) => {
-    await client.query(`DROP TABLE IF EXISTS ${TABLES} CASCADE`);
-    for (const file of files) await client.query(await fs.readFile(new URL(file, MIGRATIONS), "utf8"));
-  });
-  return files;
+  await pool.query(`DROP TABLE IF EXISTS ${TABLES} CASCADE`);
+  return migrate();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
