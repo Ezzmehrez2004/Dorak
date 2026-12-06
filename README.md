@@ -44,6 +44,21 @@ Each shop owner has their own password: the shop name followed by `123`. The two
 | `01000000001` | `demo1234` | Customer | A regular customer with a finished visit to review (ticket #10) |
 | `01000000002` | `demo1234` | Customer | A customer with 2 no-shows: walk-in joining is paused |
 
+## How to test each scenario
+
+Open the live site at https://dorak-barber.vercel.app and use the accounts above.
+
+| Scenario | Where to look |
+| --- | --- |
+| Leave a verified review | Log in as customer `01000000001`, open **My turn**, select the finished visit and post a rating. It appears on **Youssef Nader**'s profile |
+| Strikes: walk-in paused | Log in as customer `01000000002`. On any join form, walk-in is disabled; **Account** shows walk-in joining as paused |
+| "Are you on your way?" rule | Create a new customer account, then join **Ramy Lotfy** (Gentlemen's Corner), whose queue is empty. You are asked to confirm right away |
+| Priority full (2 of 2) | Open **Mido Saber** (Gentlemen's Corner): only walk-in can be chosen. Owner `01000000012` sees both priority customers on the dashboard |
+| Empty queue / no wait | Open **Ramy Lotfy** or **Youssef Nader** (Kasr El Shaar) |
+| Owner dashboard | Log in as any shop owner. Seat a customer, mark served or no-show, and see the **Recent activity** log |
+| Owner sees only their own shop | Owner `01000000011` (Salon El Ostaz) sees only Hassan Fouad and Sherif Adel |
+| Customers can't open the dashboard | Logged in as a customer, open `/dashboard`: you are sent back to the customer pages |
+
 ## Architecture
 
 ```
