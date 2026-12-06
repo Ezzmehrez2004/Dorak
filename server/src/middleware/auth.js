@@ -1,0 +1,86 @@
+/*
+ * Sessions: after login the server signs a JWT holding only the user id
+ * and puts it in an httpOnly cookie, so page scripts can't read it.
+ * On every request the user is loaded fresh from the database, so a
+ * deleted account or changed role takes effect immediately.
+ */
+import jwt from "jsonwebtoken";
+import { config } from "../config.js";
+import { pool } from "../db.js";
+import { ApiError } from "../errors.js";
+
+export const SESSION_COOKIE = "dorak_session";
+
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: config.cookie.secure,
+  sameSite: config.cookie.sameSite,
+  path: "/",
+});
+
+export function startSession(res, user) {
+  const token = jwt.sign({ sub: String(user.id) }, config.jwtSecret, {
+    algorithm: "HS256",
+    expiresIn: `${config.sessionHours}h`,
+  });
+  res.cookie(SESSION_COOKIE, token, { ...cookieOptions(), maxAge: config.sessionHours * 3600 * 1000 });
+}
+
+export function endSession(res) {
+  res.clearCookie(SESSION_COOKIE, cookieOptions());
+}
+
+// Sets req.user (or null). Never fails: an invalid or expired cookie just means "logged out".
+export async function loadUser(req, res, next) {
+  req.user = null;
+  const token = req.cookies?.[SESSION_COOKIE];
+  if (!token) return next();
+  let payload;
+  try {
+    payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+  } catch {
+    endSession(res);
+    return next();
+  }
+  try {
+    const { rows } = await pool.query(
+      `SELECT u.id, u.role, u.name, u.phone, u.shop_id,
+              s.name AS shop_name, s.area AS shop_area
+         FROM users u LEFT JOIN shops s ON s.id = u.shop_id
+        WHERE u.id = $1`,
+      [Number(payload.sub)],
+    );
+    req.user = rows[0] || null;
+    if (!req.user) endSession(res);
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function requireUser(req, res, next) {
+  if (!req.user) return next(new ApiError(401, "Log in to continue."));
+  next();
+}
+
+export function requireRole(role) {
+  const messages = {
+    customer: "This page is for customer accounts.",
+    owner: "Only shop owners can open the dashboard.",
+  };
+  return (req, res, next) => {
+    if (!req.user) return next(new ApiError(401, "Log in to continue."));
+    if (req.user.role !== role) return next(new ApiError(403, messages[role]));
+    next();
+  };
+}
+
+export function publicUser(user) {
+  return {
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    phone: user.phone,
+    shop: user.shop_id ? { id: user.shop_id, name: user.shop_name, area: user.shop_area } : null,
+  };
+}

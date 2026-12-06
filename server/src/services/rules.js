@@ -1,0 +1,170 @@
+/*
+ * FAIR-QUEUE WORKFLOW ENGINE (Milestone 2, Phase 4 advanced feature)
+ * -----------------------------------------------------------------
+ * Business rules that run on the server, so they can't be skipped by
+ * editing the page, and that hold even when requests arrive at once:
+ *
+ *  1. "On my way" check: once a waiting customer has
+ *     RULES.confirmWhenPeopleAhead or fewer people ahead, they are asked
+ *     to confirm. The ask is recorded with a time.
+ *  2. Move back: no confirmation within RULES.confirmWindowMinutes moves
+ *     them to the back of their group (joined_at reset).
+ *  3. Automatic no-show: after RULES.maxMoveBacks move-backs the ticket
+ *     becomes a no-show.
+ *  4. Strikes: RULES.strikeLimit no-shows within RULES.strikeWindowDays
+ *     pause walk-in joining for RULES.blockDays (priority still allowed).
+ *  5. Priority cap: at most RULES.maxPriorityWaiting priority customers
+ *     waiting per barber (enforced in the join route under the same lock).
+ *
+ * Every change is written to queue_events with actor "system" and the
+ * reason, so owners and graders can see why a ticket changed.
+ *
+ * Concurrency: all changes to one barber's queue happen while holding
+ * that barber's row lock (SELECT ... FOR UPDATE), so two requests can't
+ * read the same queue and both act on it.
+ */
+import { RULES } from "../../../shared/rules.js";
+import { log } from "../logger.js";
+import { pool, withTransaction } from "../db.js";
+import { activeEntriesByBarber } from "./queueData.js";
+import { orderQueue } from "../../../shared/queue.js";
+
+const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+
+// Serializes all queue changes for one barber until the transaction ends.
+export async function lockBarber(client, barberId) {
+  const { rows } = await client.query("SELECT id, shop_id, name FROM barbers WHERE id = $1 FOR UPDATE", [barberId]);
+  return rows[0] || null;
+}
+
+export async function recordEvent(client, { entryId, barberId, actor, actorUserId = null, action, details = {}, at }) {
+  await client.query(
+    `INSERT INTO queue_events (entry_id, barber_id, actor, actor_user_id, action, details, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [entryId, barberId, actor, actorUserId, action, JSON.stringify(details), new Date(at)],
+  );
+}
+
+/*
+ * Applies rules 1 to 3 to one barber's queue. The caller must already hold
+ * the barber lock (lockBarber) inside a transaction. Returns the number of
+ * tickets changed. Pure decisions use the same ordering as the frontend.
+ */
+export async function applyConfirmationRules(client, barberId, now) {
+  const byBarber = await activeEntriesByBarber(client, [barberId]);
+  const entries = byBarber.get(barberId) || [];
+  let changes = 0;
+
+  // A move-back reorders the queue, so re-check from the top. The guard
+  // stops a loop even if data were inconsistent.
+  for (let guard = 0; guard < 50; guard++) {
+    const ordered = orderQueue(entries);
+    let reshuffled = false;
+
+    for (let index = 0; index < ordered.length; index++) {
+      const e = ordered[index];
+      if (e.status !== "waiting" || e.confirmedAt || index > RULES.confirmWhenPeopleAhead) continue;
+
+      if (!e.confirmRequestedAt) {
+        e.confirmRequestedAt = now;
+        await client.query("UPDATE queue_entries SET confirm_requested_at = $2 WHERE id = $1", [e.id, new Date(now)]);
+        await recordEvent(client, {
+          entryId: e.id,
+          barberId,
+          actor: "system",
+          action: "confirm_requested",
+          details: { peopleAhead: index, windowMinutes: RULES.confirmWindowMinutes },
+          at: now,
+        });
+        changes++;
+        continue;
+      }
+
+      if (now - e.confirmRequestedAt <= RULES.confirmWindowMinutes * MIN) continue;
+
+      // Deadline passed without a confirmation.
+      e.movedBack += 1;
+      e.confirmRequestedAt = null;
+      if (e.movedBack >= RULES.maxMoveBacks) {
+        e.status = "no_show";
+        await client.query(
+          `UPDATE queue_entries
+              SET status = 'no_show', finished_at = $2, moved_back = $3, confirm_requested_at = NULL
+            WHERE id = $1`,
+          [e.id, new Date(now), e.movedBack],
+        );
+        await recordEvent(client, {
+          entryId: e.id,
+          barberId,
+          actor: "system",
+          action: "auto_no_show",
+          details: { reason: "no_confirmation", movedBack: e.movedBack },
+          at: now,
+        });
+      } else {
+        e.joinedAt = now;
+        await client.query(
+          `UPDATE queue_entries SET joined_at = $2, moved_back = $3, confirm_requested_at = NULL WHERE id = $1`,
+          [e.id, new Date(now), e.movedBack],
+        );
+        await recordEvent(client, {
+          entryId: e.id,
+          barberId,
+          actor: "system",
+          action: "moved_back",
+          details: { reason: "no_confirmation", movedBack: e.movedBack, movesLeft: RULES.maxMoveBacks - e.movedBack },
+          at: now,
+        });
+      }
+      changes++;
+      reshuffled = true;
+      break; // order changed: start again
+    }
+    if (!reshuffled) break;
+  }
+  return changes;
+}
+
+/*
+ * Runs the rules for the given barbers (all barbers if null), one short
+ * transaction per barber. Called before queue reads, so pages are always
+ * up to date even when the host has put the background timer to sleep,
+ * and by the background timer in index.js.
+ */
+export async function sweep(barberIds = null, now = Date.now()) {
+  let ids = barberIds;
+  if (!ids) {
+    const { rows } = await pool.query("SELECT id FROM barbers ORDER BY id");
+    ids = rows.map((r) => r.id);
+  }
+  let total = 0;
+  for (const barberId of [...ids].sort((a, b) => a - b)) {
+    total += await withTransaction(async (client) => {
+      if (!(await lockBarber(client, barberId))) return 0;
+      return applyConfirmationRules(client, barberId, now);
+    });
+  }
+  if (total) log.info("fair-queue rules applied", { changes: total });
+  return total;
+}
+
+// Rule 4: no-shows in the last strikeWindowDays for this account.
+export async function strikeStatus(db, userId, now) {
+  const since = new Date(now - RULES.strikeWindowDays * DAY);
+  const { rows } = await db.query(
+    `SELECT finished_at FROM queue_entries
+      WHERE user_id = $1 AND status = 'no_show' AND finished_at >= $2
+      ORDER BY finished_at DESC`,
+    [userId, since],
+  );
+  const latest = rows[0] ? new Date(rows[0].finished_at).getTime() : null;
+  const blockedUntil = rows.length >= RULES.strikeLimit ? latest + RULES.blockDays * DAY : null;
+  return {
+    strikes: rows.length,
+    limit: RULES.strikeLimit,
+    windowDays: RULES.strikeWindowDays,
+    blocked: blockedUntil !== null && now < blockedUntil,
+    blockedUntil,
+  };
+}
