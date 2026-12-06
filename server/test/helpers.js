@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import request from "supertest";
 import { setupDatabase } from "../db/setup.js";
+import { OWNER_PASSWORDS } from "../db/seed.js";
 import { createApp } from "../src/app.js";
 import { pool } from "../src/db.js";
 
@@ -12,7 +13,8 @@ export const PASSWORD = "demo1234";
 export const resetDb = () => setupDatabase();
 
 // A supertest agent keeps cookies between requests, like a browser.
-export async function loginAs(phone, password = PASSWORD) {
+// Owners have their own passwords (shop name + 123); everyone else uses PASSWORD.
+export async function loginAs(phone, password = OWNER_PASSWORDS[phone] ?? PASSWORD) {
   const agent = request.agent(app);
   const res = await agent.post("/api/auth/login").send({ phone, password });
   if (res.status !== 200) throw new Error(`login ${phone} failed: ${res.status} ${JSON.stringify(res.body)}`);
