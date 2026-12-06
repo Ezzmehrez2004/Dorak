@@ -2,13 +2,19 @@
  * DEMO DATA. Every shop, barber, customer, ticket and review below is
  * invented for the course demo. Timestamps are relative to "now" so the
  * queues look live right after seeding.
- * Demo accounts all use the password demo1234 (listed in the README).
+ * Customer demo accounts use the password demo1234. Each shop owner has
+ * their own password: the shop name followed by 123 (listed in the README).
  */
 import bcrypt from "bcryptjs";
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 const DEMO_PASSWORD = "demo1234";
+export const OWNER_PASSWORDS = {
+  "01000000011": "SalonElOstaz123",
+  "01000000012": "GentlemensCorner123",
+  "01000000013": "KasrElShaar123",
+};
 
 const shops = [
   ["Salon El Ostaz", "Nasr City", "14 Abbas El Akkad St.", "12 pm to 12 am"],
@@ -43,9 +49,13 @@ const serviceTemplates = [
 
 // `client` only needs query(text, params). Tables must be empty.
 // `passwordHash` lets the SQL export reuse a hash so its output is stable.
+// The export keeps that one hash for every account; migration 3
+// (20261207120000_owner_passwords.sql) then sets the owners' own passwords.
 export async function seed(client, now = Date.now(), { passwordHash = null } = {}) {
   const at = (minutesAgo) => new Date(now - minutesAgo * MIN);
   const hash = passwordHash || (await bcrypt.hash(DEMO_PASSWORD, 10));
+  const hashFor = async (role, phone) =>
+    role === "owner" && !passwordHash && OWNER_PASSWORDS[phone] ? bcrypt.hash(OWNER_PASSWORDS[phone], 10) : hash;
 
   for (const s of shops) await client.query("INSERT INTO shops (name, area, address, hours) VALUES ($1, $2, $3, $4)", s);
   for (const [role, shopId, name, phone] of users) {
@@ -54,7 +64,7 @@ export async function seed(client, now = Date.now(), { passwordHash = null } = {
       shopId,
       name,
       phone,
-      hash,
+      await hashFor(role, phone),
       new Date(now - 30 * DAY),
     ]);
   }
