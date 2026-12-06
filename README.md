@@ -34,15 +34,15 @@ Fair-queue rules, enforced by the server:
 
 ## Demo accounts
 
-Password for every demo account: `demo1234`.
+Each shop owner has their own password: the shop name followed by `123`. The two customer demo accounts use `demo1234`. New customers can sign up on the site.
 
-| Mobile number | Account type | Use it to show |
-| --- | --- | --- |
-| `01000000001` | Customer | A regular customer with a finished visit to review (ticket #10) |
-| `01000000002` | Customer | A customer with 2 no-shows: walk-in joining is paused |
-| `01000000011` | Shop owner | Dashboard for Salon El Ostaz, Nasr City (Hassan Fouad, Sherif Adel) |
-| `01000000012` | Shop owner | Dashboard for Gentlemen's Corner, Maadi (Mido Saber, Ramy Lotfy) |
-| `01000000013` | Shop owner | Dashboard for Kasr El Shaar, Heliopolis (Am Sayed, Karim Hosny, Youssef Nader) |
+| Mobile number | Password | Account type | Use it to show |
+| --- | --- | --- | --- |
+| `01000000011` | `SalonElOstaz123` | Shop owner | Dashboard for Salon El Ostaz, Nasr City (Hassan Fouad, Sherif Adel) |
+| `01000000012` | `GentlemensCorner123` | Shop owner | Dashboard for Gentlemen's Corner, Maadi (Mido Saber, Ramy Lotfy) |
+| `01000000013` | `KasrElShaar123` | Shop owner | Dashboard for Kasr El Shaar, Heliopolis (Am Sayed, Karim Hosny, Youssef Nader) |
+| `01000000001` | `demo1234` | Customer | A regular customer with a finished visit to review (ticket #10) |
+| `01000000002` | `demo1234` | Customer | A customer with 2 no-shows: walk-in joining is paused |
 
 ## Architecture
 
@@ -248,7 +248,6 @@ The home page ("Find a barber") on the live site at three screen sizes. The layo
 | `RequireAuth`, `PublicOnly` | Route guards: send logged-out visitors to `/login` and wrong account types to their own home; keep logged-in users off the login page | `App` routes |
 | `VerifyCodeForm` | Enter the SMS code, with resend countdown, attempt limit and "Change number" | `SignupPage` |
 | `TicketList` | A customer's tickets with status, linking to each live ticket | `MyTurnPage`, `AccountPage` |
-| `Footer` | Demo-data notice | `App` |
 | `ActivityLog` | Audit trail of queue changes, with automatic-rule changes labeled | `MyTurnPage`, `DashboardPage` |
 | `BarberCard` | One barber in search results, links to the profile | `HomePage` |
 | `WaitBadge` | Live wait and people in line, colored short / medium / long | `BarberCard`, `BarberPage`, `DashboardPage` |
