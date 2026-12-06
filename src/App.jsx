@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import Footer from "./components/Footer.jsx";
 import NavBar from "./components/NavBar.jsx";
 import RequireAuth, { PublicOnly } from "./components/RequireAuth.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
@@ -47,7 +46,6 @@ export default function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      <Footer />
     </div>
   );
 }
