@@ -7,14 +7,16 @@ Milestone 1 was the React frontend on mock data. Milestone 2 replaces the mock w
 
 **Team:**
 
-| Name | Student ID | Responsibilities |
+| Name | Student ID | Milestone 2 responsibilities |
 | --- | --- | --- |
-| Ezz Mehrez | 900221023 | Business Model Canvas and summary; UI design and theme; customer pages (Find a barber, barber profile, join queue, My turn, reviews); live wait time and priority fee logic; GitHub and deployment |
-| Ahmed Kamal | 900222715 | Scope and database design; accounts, SMS verification screens and access by account type; shop owner dashboard; mock data and mock API; validation, accessibility and responsive testing; README and screenshots |
+| Ezz Mehrez | 900221023 | Customer side of the API (browse barbers, join, "I'm on my way", leave, reviews) and connecting the customer pages to it; the fair-queue rules engine and audit log (the Phase 4 feature); live wait time and priority fee on the server; Neon database and Vercel hosting; GitHub |
+| Ahmed Kamal | 900222715 | Database design (tables, constraints, migrations and demo data); accounts and security (bcrypt passwords, session cookie, roles, SMS code checks, rate limits); shop owner dashboard API and connecting the dashboard to it; integration tests; README and API reference |
 
-> Update this table with each member's Milestone 2 work before submitting.
+Milestone 1 responsibilities are in the Milestone 1 submission. Most of the Milestone 2 code was written with the help of Claude (AI) from our design and decisions; the report describes how AI was used and what each of us checked and changed.
 
-**Live site:** see [Deployment](#deployment) (Vercel + Neon, free).
+We worked on the project together on Ezz's laptop, so the code was uploaded to GitHub from Ezz's account and those commits are under his name. Ahmed uploaded this README from his own account so that both of us appear on the repository. The table above shows how the work itself was divided.
+
+**Live site:** https://dorak-barber.vercel.app (Vercel + Neon, free; see [Deployment](#deployment)).
 
 > **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
 
