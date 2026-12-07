@@ -80,14 +80,19 @@ export default function LoginPage() {
         </Link>
       </p>
 
-      <aside className="dk-demo-note small" aria-label="Shop owner accounts">
+      <aside className="dk-demo-note small" aria-label="Test accounts">
         <p className="fw-semibold mb-1">Shop owner accounts</p>
         <ul className="mb-0 ps-3">
           <li>Salon El Ostaz, Nasr City: 01000000011, password SalonElOstaz123</li>
           <li>Gentlemen's Corner, Maadi: 01000000012, password GentlemensCorner123</li>
           <li>Kasr El Shaar, Heliopolis: 01000000013, password KasrElShaar123</li>
         </ul>
-        <p className="mb-0 mt-2">Customers: select Create an account above.</p>
+        <p className="fw-semibold mb-1 mt-2">Test customers (password demo1234)</p>
+        <ul className="mb-1 ps-3">
+          <li>01000000001: has a finished visit, ready to leave a review</li>
+          <li>01000000002: has 2 no-shows, so walk-in joining is paused</li>
+        </ul>
+        <p className="mb-0">Or select Create an account above to sign up as a new customer.</p>
       </aside>
     </div>
   );
