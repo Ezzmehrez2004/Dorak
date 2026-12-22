@@ -8,7 +8,7 @@ export default function StarRating({ value, count }) {
     <span className="dk-stars">
       <span aria-hidden="true">★ {num(value)}</span>
       <span className="visually-hidden">{t("ratedSr", { value })}</span>
-      {count !== undefined && <span className="dk-muted"> ({t("reviewsCount", { n: count })})</span>}
+      {count !== undefined && <span className="dk-muted"> ({count === 1 ? t("reviewsOne") : t("reviewsCount", { n: count })})</span>}
     </span>
   );
 }

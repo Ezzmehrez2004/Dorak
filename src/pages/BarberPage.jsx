@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { get } from "../api/api.js";
 import Hours, { resting, useHours } from "../components/Hours.jsx";
 import Line from "../components/Line.jsx";
@@ -30,6 +30,8 @@ export function BarberProblem({ error, reload }) {
 // Route "/barbers/:barberId": the line first, then services and reviews.
 export default function BarberPage() {
   const { barberId } = useParams();
+  const [params] = useSearchParams();
+  const here = params.get("here") === "1"; // came from the shop's QR code
   const { user } = useAuth();
   const { t, mins, pick, date, list } = useLang();
   const h = useHours();
@@ -72,8 +74,8 @@ export default function BarberPage() {
             {!shop.open && <p className="dk-stage__sub">{h.opens(shop)}</p>}
             <p className="dk-stage__sub">{barber.queueLength ? t("inLine", { n: barber.queueLength }) : t("nobody")}</p>
           </div>
-          {user?.role !== "owner" && shop.open && (
-            <Link to={`/barbers/${barber.id}/join`} className="btn btn-primary btn-lg dk-join">
+          {user?.role !== "owner" && (shop.open || (here && shop.door)) && (
+            <Link to={`/barbers/${barber.id}/join${here ? "?here=1" : ""}`} className="btn btn-primary btn-lg dk-join">
               {t("joinLine")}
             </Link>
           )}

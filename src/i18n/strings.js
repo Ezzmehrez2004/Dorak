@@ -47,6 +47,7 @@ export const STRINGS = {
     nobody: "مفيش حد مستني",
     inLine: "{n} في الدور",
     noReviews: "لسه مفيش تقييمات",
+    reviewsOne: "تقييم واحد",
     reviewsCount: "{n} تقييم",
     ratedSr: "تقييم {value} من 5",
 
@@ -255,6 +256,7 @@ export const STRINGS = {
     ruleText: "لما دورك يقرب، الحلاق هيبعتلك على واتساب أو يكلمك.",
     evPostponed: "اتأجّل مكان واحد", evMessaged: "اتبعتله على واتساب", evCalled: "اتكلم في التليفون",
 
+    seeWork: "شوف الصور والتقييمات", seePhotos: "شوف الصور", seeReviews: "شوف التقييمات",
     openNow: "مفتوح", closedNow: "مقفول",
     fromTo: "من {from} لـ {to}", allDay: "24 ساعة", offOn: "إجازة {days}",
     opensToday: "بيفتح {time}", opensTomorrow: "بيفتح بكرة {time}", opensDay: "بيفتح {day} {time}",
@@ -366,6 +368,7 @@ export const STRINGS = {
     nobody: "Nobody waiting",
     inLine: "{n} in line",
     noReviews: "No reviews yet",
+    reviewsOne: "1 review",
     reviewsCount: "{n} reviews",
     ratedSr: "Rated {value} out of 5",
 
@@ -574,6 +577,7 @@ export const STRINGS = {
     ruleText: "When your turn is close, the barber will WhatsApp or call you.",
     evPostponed: "Moved down one place", evMessaged: "Messaged on WhatsApp", evCalled: "Called by phone",
 
+    seeWork: "See photos and reviews", seePhotos: "See photos", seeReviews: "See reviews",
     openNow: "Open", closedNow: "Closed",
     fromTo: "{from} to {to}", allDay: "24 hours", offOn: "Off on {days}",
     opensToday: "Opens {time}", opensTomorrow: "Opens tomorrow {time}", opensDay: "Opens {day} {time}",

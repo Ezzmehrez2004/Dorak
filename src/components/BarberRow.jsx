@@ -13,8 +13,7 @@ export default function BarberRow({ barber, to, showShop = true, tag }) {
   const waiting = barber.queueLength - (barber.chairBusy ? 1 : 0);
   return (
     <li className="dk-row">
-      <div className={`dk-row__who${barber.photos.length ? " dk-row__who--pic" : ""}`}>
-        {barber.photos.length > 0 && <img className="dk-row__pic" src={photoUrl(barber.photos[0])} alt="" loading="lazy" />}
+      <div className="dk-row__who">
         <h3>
           <Link to={to} className="stretched-link">
             {pick(barber, "name")}
@@ -24,7 +23,7 @@ export default function BarberRow({ barber, to, showShop = true, tag }) {
         <p>{showShop ? list(pick(barber.shop, "name"), pick(barber.shop, "area")) : pick(barber, "specialty")}</p>
         {showShop && <p><Hours shop={barber.shop} /></p>}
         <p className="dk-row__meta">
-          <StarRating value={barber.rating} />
+          <StarRating value={barber.rating} count={barber.rating === null ? undefined : barber.reviewCount} />
           {barber.fromPrice !== null && <span>{t("from", { n: barber.fromPrice })}</span>}
         </p>
       </div>
@@ -41,6 +40,12 @@ export default function BarberRow({ barber, to, showShop = true, tag }) {
           </>
         )}
       </div>
+      {(barber.photos.length > 0 || barber.reviewCount > 0) && (
+        <Link to={`/barbers/${barber.id}${showShop ? "" : "?here=1"}`} className="dk-row__more">
+          {barber.photos.slice(0, 3).map((id) => <img key={id} src={photoUrl(id)} alt="" loading="lazy" />)}
+          <span>{t(!barber.photos.length ? "seeReviews" : barber.reviewCount ? "seeWork" : "seePhotos")}</span>
+        </Link>
+      )}
     </li>
   );
 }
