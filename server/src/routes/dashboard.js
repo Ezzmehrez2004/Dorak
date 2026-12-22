@@ -60,7 +60,9 @@ router.get("/queue", owner, async (req, res, next) => {
         queue: queue.map((e) => ({
           ...publicQueueEntry(e),
           customerName: e.customerName,
-          phoneEnding: e.phone ? e.phone.slice(-3) : null,
+          phone: e.phone, // for the WhatsApp and call buttons, only while they're in line
+          contacted: e.contacted,
+          lang: e.lang,
           source: e.source,
           joinedAt: e.joinedAt,
           startedAt: e.startedAt,
@@ -173,6 +175,77 @@ router.post("/queue/next", owner, async (req, res, next) => {
     });
     await notifyLine(Number(req.body.barberId));
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/*
+ * POST /api/queue/postpone  { entryId }
+ * They're late: let the next person go first instead of removing them. Someone
+ * already called to the chair goes back to first in line and the next sits down.
+ */
+router.post("/queue/postpone", owner, async (req, res, next) => {
+  try {
+    const now = Date.now();
+    const id = requireId(req.body.entryId, "Ticket number");
+    const found = await pool.query("SELECT barber_id FROM queue_entries WHERE id = $1", [id]);
+    const result = await withTransaction(async (client) => {
+      const barber = await lockOwnBarber(client, req.user, found.rows[0]?.barber_id ?? 0);
+      await applyConfirmationRules(client, barber.id, now);
+      const line = await barberQueue(client, barber.id, now);
+      const at = line.findIndex((e) => e.id === id);
+      const entry = line[at];
+      if (!entry) throw new ApiError(409, "The queue just changed. Check it and tap again.");
+      const inChair = entry.status === "in_chair";
+      const behind = line.slice(at + 1).find((e) => e.status === "waiting" && (inChair || e.type === entry.type));
+      if (!behind) throw new ApiError(409, "There's nobody behind them to go first.");
+      // They'll need telling again when it's really their turn.
+      if (inChair) {
+        // Ahead of everyone of their kind, whatever time they joined.
+        const first = line.find((e) => e.status === "waiting" && e.type === entry.type && e.id !== behind.id);
+        const joined = first ? Math.min(entry.joinedAt, first.joinedAt - 1) : entry.joinedAt;
+        await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(joined)]);
+        await seat(client, req.user, barber.id, behind.id, now);
+      } else {
+        const later = Math.max(behind.joinedAt, entry.joinedAt + 1);
+        await client.query("UPDATE queue_entries SET joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(later)]);
+        await client.query("UPDATE queue_entries SET joined_at = $2 WHERE id = $1", [behind.id, new Date(entry.joinedAt)]);
+      }
+      await recordEvent(client, { entryId: id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: "postponed", at: now });
+      await applyConfirmationRules(client, barber.id, now);
+      return { id, seatedId: inChair ? behind.id : null, barberId: barber.id };
+    });
+    await notifyLine(result.barberId);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/*
+ * POST /api/queue/contacted  { entryId, kind }
+ * The barber opened WhatsApp or the dialer for this customer. We can't see
+ * whether he pressed Send, so this only marks that he went to do it.
+ */
+const CONTACT = { near: "messaged", turn: "messaged", later: "messaged", call: "called" };
+router.post("/queue/contacted", owner, async (req, res, next) => {
+  try {
+    const id = requireId(req.body.entryId, "Ticket number");
+    const { kind } = req.body;
+    if (!Object.hasOwn(CONTACT, kind ?? "")) throw new ApiError(400, "Unknown kind of message.");
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `UPDATE queue_entries e SET contacted = CASE WHEN $3 = ANY(e.contacted) THEN e.contacted ELSE array_append(e.contacted, $3) END
+           FROM barbers b
+          WHERE e.id = $1 AND b.id = e.barber_id AND b.shop_id = $2 AND e.phone IS NOT NULL AND e.status IN ('waiting', 'in_chair')
+          RETURNING e.barber_id`,
+        [id, req.user.shop_id, kind],
+      );
+      if (!rows[0]) throw new ApiError(404, `No ticket #${id} in your shop.`);
+      await recordEvent(client, { entryId: id, barberId: rows[0].barber_id, actor: "owner", actorUserId: req.user.id, action: CONTACT[kind], details: { kind }, at: Date.now() });
+    });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

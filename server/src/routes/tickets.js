@@ -126,10 +126,10 @@ router.post("/queue/join", customerOrGuest, guestLimiter, async (req, res, next)
       // The fee is always worked out here; anything the browser sends is ignored.
       const fee = req.body.type === "priority" ? priorityFee(waitForNewcomer(queue, "walk_in", now)) : 0;
       const { rows } = await client.query(
-        `INSERT INTO queue_entries (barber_id, service_id, user_id, customer_name, phone, type, priority_fee, joined_at, source, confirmed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        `INSERT INTO queue_entries (barber_id, service_id, user_id, customer_name, phone, type, priority_fee, joined_at, source, confirmed_at, lang)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
         [barberId, Number(req.body.serviceId), user.id, user.name, user.phone, req.body.type, fee, new Date(now),
-          atShop ? "qr" : "web", atShop ? new Date(now) : null],
+          atShop ? "qr" : "web", atShop ? new Date(now) : null, req.body.lang === "en" ? "en" : "ar"],
       );
       const entryId = rows[0].id;
       await recordEvent(client, {

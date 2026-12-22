@@ -1,5 +1,6 @@
 // Turning notifications on and off for this phone.
 import { Router } from "express";
+import { FEATURES } from "../../../shared/rules.js";
 import { pool } from "../db.js";
 import { ApiError } from "../errors.js";
 import { requireRole } from "../middleware/auth.js";
@@ -9,6 +10,8 @@ const router = Router();
 const customer = requireRole("customer");
 const MAX_PHONES = 5;
 const isKey = (value, max) => typeof value === "string" && value.length <= max && /^[\w-]+={0,2}$/.test(value);
+
+router.use((req, res, next) => (FEATURES.push ? next() : next(new ApiError(404, "Notifications are turned off."))));
 
 // GET /api/push/key: the public half of the server's key, which the browser needs to subscribe.
 router.get("/key", async (req, res, next) => {

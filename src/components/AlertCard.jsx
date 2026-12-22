@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LangContext.jsx";
-import { alertState, carryTurnToHomeScreen, isIos, isInstalled, keepAlerts, turnOnAlerts } from "../push.js";
+import { alertState, keepAlerts, turnOnAlerts } from "../push.js";
 import IosSteps from "./IosSteps.jsx";
 
 // Under a waiting ticket: turn on "your turn is close", or say how.
@@ -13,7 +13,6 @@ export default function AlertCard() {
     let live = true;
     alertState().then((s) => live && setState(s)).catch(() => live && setState("browser"));
     keepAlerts(lang);
-    if (isIos && !isInstalled()) carryTurnToHomeScreen();
     return () => { live = false; };
   }, [lang]);
 

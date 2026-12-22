@@ -2,7 +2,7 @@
  * Builds the JSON the React pages expect. The shapes match the
  * Milestone 1 mock API exactly, so the pages did not need to change.
  */
-import { RULES } from "../../../shared/rules.js";
+import { FEATURES, RULES } from "../../../shared/rules.js";
 import { chairOverdue, priorityFee, remainingMinutes, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
 import { activeEntriesByBarber, ENTRY_COLUMNS, rankQueue, toEntry } from "./queueData.js";
 
@@ -73,6 +73,7 @@ export async function barberSummaries(db, filter, now) {
 export function confirmState(entry, now) {
   if (entry.status !== "waiting") return null;
   if (entry.confirmedAt) return { state: "confirmed" };
+  if (entry.confirmRequestedAt && !FEATURES.autoMoveBack) return { state: "asked" };
   if (entry.confirmRequestedAt) {
     const deadline = entry.confirmRequestedAt + RULES.confirmWindowMinutes * MIN;
     return { state: "asked", deadline, minutesLeft: Math.max(0, Math.ceil((deadline - now) / MIN)) };
@@ -102,6 +103,9 @@ const EVENT_TEXT = {
   left: () => "Left the queue (no strike)",
   seated: () => "Seated in the chair",
   served: () => "Marked as served",
+  postponed: () => "Moved down one place by the shop",
+  messaged: () => "Messaged on WhatsApp",
+  called: () => "Called by phone",
   no_show: () => "Marked as no-show by the shop",
 };
 

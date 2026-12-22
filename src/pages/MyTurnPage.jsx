@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { del, get, post } from "../api/api.js";
 import AlertCard from "../components/AlertCard.jsx";
+import { ChatIcon } from "../components/Icons.jsx";
 import ReviewForm from "../components/ReviewForm.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
 import TicketCard from "../components/TicketCard.jsx";
-import { POLL_MS } from "../config.js";
+import { FEATURES, POLL_MS } from "../config.js";
 import { useApi } from "../hooks/useApi.js";
+import { carryTurnToHomeScreen, isInstalled, isIos } from "../push.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 // "/my-turn" opens your current turn; "/my-turn/:ticketId" is one turn, live.
@@ -47,6 +49,9 @@ function LiveTicket({ ticketId }) {
   // What confirm or leave returned, shown until the next refresh arrives.
   const [latest, setLatest] = useState(null);
   useEffect(() => setLatest(null), [updatedAt]);
+  useEffect(() => {
+    if (isIos && !isInstalled()) carryTurnToHomeScreen();
+  }, []);
 
   const ticket = latest ?? fetched;
   if (loading && !ticket) return <LoadingState />;
@@ -79,7 +84,7 @@ function LiveTicket({ ticketId }) {
       {asked && (
         <div className="dk-ask" role="alert">
           <p className="dk-h2">{t("askTitle")}</p>
-          <p>{ticket.movedBack > 0 ? t("askLast") : t("askHint", { n: ticket.confirm.minutesLeft })}</p>
+          <p>{!FEATURES.autoMoveBack ? t("askHintOpen") : ticket.movedBack > 0 ? t("askLast") : t("askHint", { n: ticket.confirm.minutesLeft })}</p>
           <button type="button" className="btn btn-lg dk-ask__yes" disabled={busy} onClick={() => act(send("/api/queue/confirm"))}>
             {t("onMyWay")}
           </button>
@@ -89,12 +94,18 @@ function LiveTicket({ ticketId }) {
       <TicketCard ticket={ticket} />
 
       {waiting && ticket.confirm?.state === "confirmed" && ticket.source !== "qr" && <p className="dk-under">{t("confirmed")}</p>}
-      {waiting && !asked && ticket.movedBack > 0 && <Note kind="warn">{t("movedBack")}</Note>}
+      {waiting && !asked && FEATURES.autoMoveBack && ticket.movedBack > 0 && <Note kind="warn">{t("movedBack")}</Note>}
       {waiting && ticket.stale && <Note kind="warn">{t("staleWarning")}</Note>}
-      {waiting && <AlertCard />}
+      {waiting && FEATURES.push && <AlertCard />}
+      {waiting && !FEATURES.push && ticket.source !== "qr" && (
+        <p className="dk-told">
+          <ChatIcon />
+          <span><strong>{t("barberWillText")}</strong> <span className="dk-muted">{t("barberWillTextHint")}</span></span>
+        </p>
+      )}
       {waiting && (
         <div className="dk-split dk-under">
-          <span className="dk-muted">{t("keepOpen")}</span>
+          <span className="dk-muted">{(FEATURES.push || ticket.source === "qr") && t("keepOpen")}</span>
           <button type="button" className="btn btn-link dk-danger" disabled={busy} onClick={() => window.confirm(t("leaveSure")) && act(send("/api/queue/leave"))}>
             {t("leaveLine")}
           </button>

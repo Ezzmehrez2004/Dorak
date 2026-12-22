@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { get, post } from "../api/api.js";
 import ActivityLog from "../components/ActivityLog.jsx";
+import Contact, { stageOf, wasTold } from "../components/Contact.jsx";
 import FormField from "../components/FormField.jsx";
 import InstallCard from "../components/InstallCard.jsx";
 import Line from "../components/Line.jsx";
@@ -11,6 +12,7 @@ import { useApi } from "../hooks/useApi.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 const KEY = "dorak-barber";
+const ARRIVING_MINUTES = 10;
 const remembered = () => {
   try {
     return Number(localStorage.getItem(KEY)) || null;
@@ -21,7 +23,7 @@ const remembered = () => {
 
 /*
  * Route "/dashboard": the barber's screen. One barber at a time, and two
- * buttons that matter: Next, and New customer. Everything else is quieter.
+ * buttons that matter: Next, and New customer. Then whoever to message. Everything else is quieter.
  */
 export default function DashboardPage() {
   const { t, mins, pick, msg, num, list } = useLang();
@@ -30,6 +32,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [told, setTold] = useState({});
 
   if (queue.loading && !queue.data) return <div className="container dk-page"><LoadingState /></div>;
   if (queue.error && !queue.data) return <div className="container dk-page"><ErrorState error={queue.error} onRetry={queue.reload} /></div>;
@@ -74,6 +77,18 @@ export default function DashboardPage() {
   const walkIn = (extra = {}) =>
     act("/api/queue/walk-in", { barberId: barber.id, ...extra }, (r) => (r.status === "in_chair" ? t("seated", { name: extra.name || t("walkInCustomer") }) : t("added")));
 
+  // Show the mark at once; the server's copy arrives with the next refresh.
+  const onContact = (e, kind) => setTold((m) => ({ ...m, [`${e.id}:${kind}`]: true }));
+  const isTold = (e) => wasTold(e) || told[`${e.id}:${stageOf(e)}`];
+  const postpone = (e) =>
+    act("/api/queue/postpone", { entryId: e.id }, () => {
+      // They'll need telling again when their turn really comes.
+      setTold((m) => Object.fromEntries(Object.entries(m).filter(([key]) => !key.startsWith(`${e.id}:`))));
+      return t("postponed", { name: nameOf(e) });
+    });
+  // Who to message now: first in line, unless they're already in the shop.
+  const upNext = waiting[0]?.phone && waiting[0].source === "web" ? waiting[0] : null;
+
   const sat = chair ? Math.floor((Date.now() - chair.startedAt) / 60000) : 0;
 
   return (
@@ -110,6 +125,16 @@ export default function DashboardPage() {
             <p className="dk-now__meta">{waiting.length ? t("ownerEmptyHint") : t("ownerEmptyNobody")}</p>
           )}
           {chair?.overdue && <p className="dk-now__late">{t("ownerOverdue")}</p>}
+          {/* Only while they might still be on their way, so a stray tap can't interrupt a haircut. */}
+          {chair && sat < ARRIVING_MINUTES && (
+            <div className="dk-now__tools">
+              <Contact entry={chair} shop={shop} onContact={onContact} />
+              {waiting.length > 0 && (
+                <button type="button" disabled={busy} aria-label={t("postponeFor", { name: nameOf(chair) })} onClick={() => postpone(chair)}>{t("postpone")}</button>
+              )}
+              <button type="button" disabled={busy} onClick={() => window.confirm(t("notHereSure", { name: nameOf(chair) })) && next("no_show")}>{t("notHere")}</button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -124,15 +149,17 @@ export default function DashboardPage() {
         </button>
       </div>
 
+      {upNext && (
+        <section className={`dk-tell${isTold(upNext) ? " dk-tell--done" : ""}`}>
+          <p>{isTold(upNext) ? `✓ ${t("told", { name: nameOf(upNext) })}` : t(stageOf(upNext) === "turn" ? "tellTurn" : "tellNear", { name: nameOf(upNext) })}</p>
+          <Contact entry={upNext} shop={shop} big={!isTold(upNext)} onContact={onContact} />
+        </section>
+      )}
+
       <div aria-live="polite">{notice && <Note kind={notice.kind}>{notice.text}</Note>}</div>
 
       <div className="dk-split">
         <button type="button" className="btn btn-link" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t("addDetails")}</button>
-        {chair && (
-          <button type="button" className="btn btn-link dk-danger" disabled={busy} onClick={() => window.confirm(t("notHereSure", { name: nameOf(chair) })) && next("no_show")}>
-            {t("notHere")}
-          </button>
-        )}
       </div>
       {adding && <AddForm key={barber.id} services={barber.services} busy={busy} onAdd={async (extra) => (await walkIn(extra)) && setAdding(false)} />}
 
@@ -145,29 +172,30 @@ export default function DashboardPage() {
                 <span className="dk-waiting__n">{num(i + 1)}</span>
                 <div className="dk-waiting__who">
                   <strong><bdi>{nameOf(e)}</bdi></strong>
-                  <span className="dk-muted">
-                    {list(pick(e, "serviceName"), e.phoneEnding && t("phoneEnds", { n: e.phoneEnding }))}
-                  </span>
-                </div>
-                <div className="dk-waiting__state">
-                  <span>{e.waitMinutes <= 0 ? t("next") : t("afterTime", { time: mins(e.waitMinutes) })}</span>
+                  <span className="dk-muted">{list(pick(e, "serviceName"), e.waitMinutes > 0 && t("afterTime", { time: mins(e.waitMinutes) }))}</span>
                   <span className="dk-tags">
                     {e.type === "priority" && <span className="dk-tag dk-tag--pay">{t("tagPriority")}</span>}
                     {e.source === "qr" && <span className="dk-tag">{t("tagHere")}</span>}
-                    {e.source === "web" && e.confirm?.state === "confirmed" && <span className="dk-tag">{t("tagComing")}</span>}
-                    {e.confirm?.state === "asked" && <span className="dk-tag dk-tag--ask">{t("tagAsked")}</span>}
+                    {e.source === "web" && e.confirm?.state === "confirmed" && <span className="dk-tag dk-tag--on">{t("tagComing")}</span>}
+                    {isTold(e) && e.confirm?.state !== "confirmed" && <span className="dk-tag">{t("tagTold")}</span>}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="dk-x"
-                  aria-label={`${t("notHere")}: ${nameOf(e)}`}
-                  title={t("notHere")}
-                  disabled={busy}
-                  onClick={() => window.confirm(t("notHereSure", { name: nameOf(e) })) && act("/api/queue/update", { entryId: e.id, status: "no_show" }, () => t("removed", { name: nameOf(e) }))}
-                >
-                  ×
-                </button>
+                <div className="dk-waiting__tools">
+                  <Contact entry={e} shop={shop} onContact={onContact} />
+                  {i === 0 && waiting.slice(1).some((o) => o.type === e.type) && (
+                    <button type="button" className="dk-later" disabled={busy} aria-label={t("postponeFor", { name: nameOf(e) })} onClick={() => postpone(e)}>{t("postpone")}</button>
+                  )}
+                  <button
+                    type="button"
+                    className="dk-x"
+                    aria-label={`${t("notHere")}: ${nameOf(e)}`}
+                    title={t("notHere")}
+                    disabled={busy}
+                    onClick={() => window.confirm(t("notHereSure", { name: nameOf(e) })) && act("/api/queue/update", { entryId: e.id, status: "no_show" }, () => t("removed", { name: nameOf(e) }))}
+                  >
+                    ×
+                  </button>
+                </div>
               </li>
             ))}
           </ol>

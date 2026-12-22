@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import FormField from "../components/FormField.jsx";
 import { Note } from "../components/States.jsx";
 import VerifyCodeForm from "../components/VerifyCodeForm.jsx";
-import { RULES } from "../config.js";
+import { FEATURES, RULES } from "../config.js";
 import { afterLoginPath, useAuth } from "../context/AuthContext.jsx";
 import { useForm } from "../hooks/useForm.js";
 import { useLang } from "../i18n/LangContext.jsx";
@@ -62,7 +62,7 @@ export default function SignupPage() {
         <FormField id={idFor("confirmPassword")} label={t("confirmPassword")} error={form.errorFor("confirmPassword")}>{input("confirmPassword", { type: "password", autoComplete: "new-password", dir: "ltr" })}</FormField>
         <h2 className="dk-h3">{t("rulesTitle")}</h2>
         <ul className="dk-rules">
-          <li>{t("rule1", { n: RULES.confirmWindowMinutes })}</li>
+          <li>{FEATURES.autoMoveBack ? t("rule1", { n: RULES.confirmWindowMinutes }) : t("ruleText")}</li>
           <li>{t("rule2")}</li>
           <li>{t("rule3", { n: RULES.strikeLimit, days: RULES.strikeWindowDays, block: RULES.blockDays })}</li>
         </ul>

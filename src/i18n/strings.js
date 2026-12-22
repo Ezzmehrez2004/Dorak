@@ -236,6 +236,26 @@ export const STRINGS = {
     activity: "اللي حصل النهارده",
     activityNone: "لسه مفيش حاجة.",
 
+    wa: "واتساب",
+    call: "اتصال",
+    waFor: "ابعت واتساب لـ {name}",
+    callFor: "اتصل بـ {name}",
+    tellNear: "قول لـ {name} إن دوره قرّب",
+    tellTurn: "قول لـ {name} إن دوره جه",
+    told: "بعت لـ {name}",
+    toldAgain: "ابعت تاني",
+    tagTold: "اتبعتله",
+    postpone: "أجّله",
+    postponeFor: "أجّل {name}، واللي بعده يدخل",
+    postponed: "{name} نزل مكان واحد.",
+    barberWillText: "الحلاق هيبعتلك على واتساب لما دورك يقرب",
+    barberWillTextHint: "تابع الصفحة دي برضه، بتتحدث لوحدها.",
+    phoneSeen: "11 رقم. الحلاق هيقدر يكلمك على الرقم ده.",
+    joinRulesText: "لما دورك يقرب، الحلاق هيبعتلك على واتساب. تابع الصفحة برضه، هتشوف مكانك أول بأول.",
+    askHintOpen: "عرّف الحلاق عشان يستناك.",
+    ruleText: "لما دورك يقرب، الحلاق هيبعتلك على واتساب أو يكلمك.",
+    evPostponed: "اتأجّل مكان واحد", evMessaged: "اتبعتله على واتساب", evCalled: "اتكلم في التليفون",
+
     qrTitle: "كود المحل",
     qrLead: "اطبعه وعلّقه جنب الباب. الزبون يصوّره بالكاميرا وياخد دوره.",
     qrPrint: "اطبع الورقة",
@@ -486,6 +506,26 @@ export const STRINGS = {
     activity: "What happened today",
     activityNone: "Nothing yet.",
 
+    wa: "WhatsApp",
+    call: "Call",
+    waFor: "WhatsApp {name}",
+    callFor: "Call {name}",
+    tellNear: "Tell {name} their turn is close",
+    tellTurn: "Tell {name} it's their turn",
+    told: "You messaged {name}",
+    toldAgain: "Message again",
+    tagTold: "Messaged",
+    postpone: "Push back",
+    postponeFor: "Push {name} back, the next one goes first",
+    postponed: "{name} moved down one place.",
+    barberWillText: "The barber will WhatsApp you when your turn is close",
+    barberWillTextHint: "Check this page too. It updates by itself.",
+    phoneSeen: "11 digits. The barber will be able to contact you on it.",
+    joinRulesText: "When your turn is close, the barber will WhatsApp you. Check the page too, it always shows your place.",
+    askHintOpen: "Let the barber know, so they wait for you.",
+    ruleText: "When your turn is close, the barber will WhatsApp or call you.",
+    evPostponed: "Moved down one place", evMessaged: "Messaged on WhatsApp", evCalled: "Called by phone",
+
     qrTitle: "Shop code",
     qrLead: "Print it and put it by the door. Customers scan it with their camera to join the line.",
     qrPrint: "Print the poster",
@@ -510,6 +550,8 @@ export const STRINGS = {
  * Exact text first, then patterns for the ones with names or numbers in them.
  */
 export const MESSAGES_AR = {
+  "There's nobody behind them to go first.": "مفيش حد وراه يدخل قبله.",
+  "No such barber in your shop.": "الحلاق ده مش في محلك.",
   "Enter your mobile number.": "اكتب رقم موبايلك.",
   "Use digits only, for example 01012345678.": "اكتب أرقام بس، مثلاً 01012345678.",
   "Enter an 11-digit Egyptian mobile number starting with 010, 011, 012 or 015.": "اكتب رقم مصري من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015.",
@@ -562,3 +604,20 @@ export const PATTERNS_AR = [
   [/^Wait (\d+) seconds/, "استنى $1 ثانية قبل ما تطلب كود جديد."],
   [/^Keep your comment under/, "خلي التعليق أقل من 300 حرف."],
 ];
+
+/*
+ * What the barber sends. Written in the language the customer joined in, not
+ * the one on the barber's screen. `later` is for someone still far back.
+ */
+export const WHATSAPP = {
+  ar: {
+    near: "أهلاً {name}، معاك {shop}.\nدورك قرّب، إنت اللي بعده. إنت جاي؟\n{link}",
+    turn: "أهلاً {name}، معاك {shop}.\nدورك جه والكرسي مستنيك. إنت فين؟",
+    later: "أهلاً {name}، معاك {shop}.\nقدامك {n}، وهتدخل بعد {time} تقريبًا.\n{link}",
+  },
+  en: {
+    near: "Hi {name}, this is {shop}.\nYour turn is close, you're next. Are you coming?\n{link}",
+    turn: "Hi {name}, this is {shop}.\nIt's your turn and the chair is ready. Where are you?",
+    later: "Hi {name}, this is {shop}.\n{n} ahead of you, about {time} to go.\n{link}",
+  },
+};

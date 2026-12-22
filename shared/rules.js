@@ -4,12 +4,13 @@
  */
 
 /*
- * ARCHIVED, not deleted: paying to go ahead of the line. Set `priority` to
- * true to bring it back everywhere (join page, prices, server). Its tests
- * still run with it on, so it keeps working while it is hidden.
+ * ARCHIVED, not deleted. Set one to true to bring it back everywhere. Their
+ * tests still run with them on, so they keep working while hidden.
  */
 export const FEATURES = {
-  priority: false,
+  priority: false, // pay to go ahead of the line
+  push: false, // browser notifications; the barber sends a WhatsApp message instead
+  autoMoveBack: false, // no answer in time moves you back; now the barber decides
 };
 
 // Anti no-show rules (business assumptions, tune after testing with shops).

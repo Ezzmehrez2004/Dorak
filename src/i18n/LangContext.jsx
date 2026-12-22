@@ -58,6 +58,16 @@ function arabicHours(h, num) {
   return `${num(h)} ${h <= 10 ? "ساعات" : "ساعة"}`;
 }
 
+// "2 h 13 min" in either language; used for messages in the customer's language too.
+export function formatMins(lang, m) {
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  if (lang === "en") return h ? `${h} h${rest ? ` ${rest} min` : ""}` : `${rest} min`;
+  const num = (n) => new Intl.NumberFormat("ar-EG").format(n);
+  if (!h) return arabicMinutes(rest, num);
+  return rest ? `${arabicHours(h, num)} و${arabicMinutes(rest, num)}` : arabicHours(h, num);
+}
+
 export function LangProvider({ children }) {
   const [lang, setLangState] = useState(savedLang);
 
@@ -84,13 +94,7 @@ export function LangProvider({ children }) {
       if (text === undefined) throw new Error(`Missing text "${key}" (${lang})`);
       return fill(text, shown);
     };
-    const mins = (m) => {
-      const h = Math.floor(m / 60);
-      const rest = m % 60;
-      if (lang === "en") return h ? `${h} h${rest ? ` ${rest} min` : ""}` : `${rest} min`;
-      if (!h) return arabicMinutes(rest, num);
-      return rest ? `${arabicHours(h, num)} و${arabicMinutes(rest, num)}` : arabicHours(h, num);
-    };
+    const mins = (m) => formatMins(lang, m);
     // pick(shop, "name") -> the Arabic name in Arabic, when there is one.
     const pick = (obj, field) => (lang === "ar" && obj?.[`${field}Ar`]) || obj?.[field] || "";
     const date = (value, options) => new Intl.DateTimeFormat(locale, options).format(new Date(value));

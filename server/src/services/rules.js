@@ -23,7 +23,7 @@
  * that barber's row lock (SELECT ... FOR UPDATE), so two requests can't
  * read the same queue and both act on it.
  */
-import { RULES } from "../../../shared/rules.js";
+import { FEATURES, RULES } from "../../../shared/rules.js";
 import { log } from "../logger.js";
 import { pool, withTransaction } from "../db.js";
 import { notifyLine } from "./push.js";
@@ -102,6 +102,7 @@ export async function applyConfirmationRules(client, barberId, now) {
         continue;
       }
 
+      if (!FEATURES.autoMoveBack) continue; // asked, but only the barber moves people
       if (now - e.confirmRequestedAt <= RULES.confirmWindowMinutes * MIN) continue;
 
       // Deadline passed without a confirmation.
@@ -167,13 +168,14 @@ export async function sweep(barberIds = null, now = Date.now()) {
       WHERE (status = 'in_chair' AND started_at < $2)
          OR (status = 'waiting' AND joined_at < $3)
          OR (status = 'waiting' AND confirmed_at IS NULL AND ahead <= $4
-             AND (confirm_requested_at IS NULL OR confirm_requested_at < $5))`,
+             AND (confirm_requested_at IS NULL OR ($6 AND confirm_requested_at < $5)))`,
     [
       barberIds,
       new Date(now - RULES.chairLeftoverHours * 60 * MIN),
       new Date(now - RULES.waitingLeftoverHours * 60 * MIN),
       RULES.confirmWhenPeopleAhead,
       new Date(now - RULES.confirmWindowMinutes * MIN),
+      FEATURES.autoMoveBack,
     ],
   );
   const ids = due.map((r) => r.id);

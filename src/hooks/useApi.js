@@ -38,9 +38,17 @@ export function useApi(loader, deps, { pollMs = 0, skip = false } = {}) {
     };
 
     run(false);
+    // Coming back (say, from WhatsApp): refresh now instead of at the next tick.
+    const onReturn = () => {
+      if (!pollMs || document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      run(true);
+    };
+    document.addEventListener("visibilitychange", onReturn);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onReturn);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, reloadKey, pollMs, skip]);

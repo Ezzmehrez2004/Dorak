@@ -7,7 +7,7 @@
  */
 import webpush from "web-push";
 import { orderQueue } from "../../../shared/queue.js";
-import { RULES } from "../../../shared/rules.js";
+import { FEATURES, RULES } from "../../../shared/rules.js";
 import { pool } from "../db.js";
 import { log } from "../logger.js";
 import { activeEntriesByBarber } from "./queueData.js";
@@ -142,6 +142,7 @@ async function claim(entryId, token) {
 
 // Call after any change to a barber's line. Never throws.
 export async function notifyLine(barberId) {
+  if (!FEATURES.push) return;
   try {
     const messages = await dueFor(barberId);
     if (!messages.length) return;

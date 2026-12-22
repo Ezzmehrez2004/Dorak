@@ -25,7 +25,7 @@ export default function JoinQueuePage() {
   const atShop = params.get("here") === "1";
   const navigate = useNavigate();
   const { user, loading: checking, refreshUser } = useAuth();
-  const { t, mins, pick, date, msg } = useLang();
+  const { t, lang, mins, pick, date, msg } = useLang();
   const { data: barber, loading, error, reload } = useApi(() => get("/api/barber", { id: barberId }), [barberId], { pollMs: POLL_MS });
   const me = useApi(() => get("/api/me"), [user?.id], { skip: user?.role !== "customer" });
 
@@ -71,7 +71,7 @@ export default function JoinQueuePage() {
     setBusy(true);
     try {
       const ticket = await post("/api/queue/join", {
-        barberId: barber.id, serviceId: values.serviceId, type: values.type, acceptFee: values.acceptFee, atShop,
+        barberId: barber.id, serviceId: values.serviceId, type: values.type, acceptFee: values.acceptFee, atShop, lang,
         ...(guest ? { name: values.name, phone: values.phone } : {}),
       });
       if (guest) await refreshUser();
@@ -165,7 +165,7 @@ export default function JoinQueuePage() {
             <FormField id="join-name" label={t("yourName")} hint={t("yourNameHint")} error={shown("name")} className="">
               <input type="text" autoComplete="name" dir="auto" className="form-control" value={values.name} onChange={set("name")} />
             </FormField>
-            <FormField id="join-phone" label={t("mobile")} hint={t("mobileHint")} error={shown("phone")} className="">
+            <FormField id="join-phone" label={t("mobile")} hint={t("phoneSeen")} error={shown("phone")} className="">
               <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="form-control" value={values.phone} onChange={set("phone")} />
             </FormField>
           </div>
@@ -173,7 +173,7 @@ export default function JoinQueuePage() {
           <p className="dk-muted mb-0">{t("joiningAs", { name: user.name })}</p>
         )}
 
-        <p className="dk-muted mb-0">{atShop ? t("joinHereNote") : t("joinRules", { n: RULES.confirmWindowMinutes })}</p>
+        <p className="dk-muted mb-0">{atShop ? t("joinHereNote") : FEATURES.autoMoveBack ? t("joinRules", { n: RULES.confirmWindowMinutes }) : t("joinRulesText")}</p>
 
         <div className="dk-submit">
           <button type="submit" className="btn btn-primary btn-lg w-100" disabled={busy || user?.role === "owner" || (blocked && priorityFull)}>

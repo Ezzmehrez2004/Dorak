@@ -10,6 +10,9 @@ function eventText(e, t) {
     case "left": return t(e.details.reason === "day_end" ? "evDayEnd" : "evLeft");
     case "seated": return t("evSeated");
     case "served": return t(e.details.reason === "day_end" ? "evDayEnd" : "evServed");
+    case "postponed": return t("evPostponed");
+    case "messaged": return t("evMessaged");
+    case "called": return t("evCalled");
     default: return t("evNoShow");
   }
 }
