@@ -20,7 +20,8 @@ const reviewView = (r) => ({
 // GET /api/shops
 router.get("/shops", async (req, res, next) => {
   try {
-    const { rows } = await pool.query("SELECT id, name, area, address, hours FROM shops ORDER BY id");
+    const { rows } = await pool.query(`SELECT id, name, area, address, hours, name_ar AS "nameAr", area_ar AS "areaAr",
+              address_ar AS "addressAr", hours_ar AS "hoursAr" FROM shops ORDER BY id`);
     res.json(rows);
   } catch (err) {
     next(err);
@@ -49,7 +50,7 @@ router.get("/barber", async (req, res, next) => {
     const [found] = await barberSummaries(pool, { barberIds: [id] }, now);
     if (!found) throw new ApiError(404, `No barber with id ${id}.`);
     const [services, reviews] = await Promise.all([
-      pool.query("SELECT id, barber_id AS \"barberId\", name, duration, price FROM services WHERE barber_id = $1 ORDER BY id", [id]),
+      pool.query("SELECT id, barber_id AS \"barberId\", name, name_ar AS \"nameAr\", duration, price FROM services WHERE barber_id = $1 ORDER BY id", [id]),
       pool.query("SELECT * FROM reviews WHERE barber_id = $1 ORDER BY created_at DESC LIMIT 50", [id]),
     ]);
     res.json({

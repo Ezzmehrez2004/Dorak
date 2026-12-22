@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
+import { EmptyState } from "../components/States.jsx";
+import { useLang } from "../i18n/LangContext.jsx";
 
-// Route "*": any unknown address.
 export default function NotFoundPage() {
+  const { t } = useLang();
   return (
-    <div className="container py-5 dk-narrow">
-      <h1 className="dk-page-title">This page doesn't exist</h1>
-      <p className="text-secondary">The link may be broken or the page may have moved.</p>
-      <Link to="/" className="btn btn-primary">
-        Find a barber
-      </Link>
+    <div className="container dk-page">
+      <EmptyState title={t("page404")} message={t("page404Hint")}>
+        <Link to="/" className="btn btn-primary">{t("findBarber")}</Link>
+      </EmptyState>
     </div>
   );
 }

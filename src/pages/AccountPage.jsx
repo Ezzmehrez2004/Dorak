@@ -1,89 +1,68 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { get } from "../api/api.js";
-import { ErrorState, LoadingState } from "../components/States.jsx";
-import TicketList from "../components/TicketList.jsx";
-import { useAuth } from "../context/AuthContext.jsx";
+import { useLogout } from "../components/NavBar.jsx";
+import { ErrorState, LoadingState, Note } from "../components/States.jsx";
 import { useApi } from "../hooks/useApi.js";
+import { LangSwitch, useLang } from "../i18n/LangContext.jsx";
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
+const STATUS = { waiting: "stWaiting", in_chair: "stChair", served: "stServed", no_show: "stNoShow", cancelled: "stLeft" };
 
-// Route "/account": profile, no-show standing and visit history.
+// Route "/account": who you are, your record and past visits.
 export default function AccountPage() {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
+  const { t, date, pick, list } = useLang();
+  const { run, busy } = useLogout();
   const { data: me, loading, error, reload } = useApi(() => get("/api/me"), []);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch {
-      setLoggingOut(false);
-    }
-  };
-
-  if (loading && !me) return <div className="container py-4"><LoadingState label="Loading your account…" /></div>;
-  if (error && !me) return <div className="container py-4"><ErrorState message={error.message} onRetry={reload} /></div>;
+  if (loading && !me) return <div className="container dk-page"><LoadingState /></div>;
+  if (error && !me) return <div className="container dk-page"><ErrorState error={error} onRetry={reload} /></div>;
 
   const { user, strikes } = me;
-  const masked = `${user.phone.slice(0, 3)} •••• ${user.phone.slice(-4)}`;
-
+  const visits = [...me.activeTickets, ...me.pastTickets];
   return (
-    <div className="container py-4 dk-narrow">
-      <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-        <div>
-          <h1 className="dk-page-title mb-0">{user.name}</h1>
-          <p className="text-secondary mb-0">{masked}</p>
-        </div>
-        <button type="button" className="btn btn-outline-primary" onClick={handleLogout} disabled={loggingOut}>
-          {loggingOut ? "Logging out…" : "Log out"}
-        </button>
-      </div>
+    <div className="container dk-page dk-narrow">
+      <h1 className="dk-h1"><bdi>{user.name}</bdi></h1>
+      <p className="dk-lead"><bdi dir="ltr">{user.phone}</bdi></p>
 
-      <section className="mb-4" aria-labelledby="standing-heading">
-        <h2 id="standing-heading" className="h5">
-          Queue standing
-        </h2>
+      {user.guest && (
+        <Note>
+          {t("accountGuest")} <Link to="/signup">{t("makeAccount")}</Link>
+        </Note>
+      )}
+
+      <section>
+        <h2 className="dk-h2">{t("standing")}</h2>
         {strikes.blocked ? (
-          <div className="alert alert-danger" role="status">
-            <p className="fw-semibold mb-1">Walk-in joining is paused until {dateFormat.format(new Date(strikes.blockedUntil))}.</p>
-            <p className="mb-0">
-              You missed {strikes.strikes} turns in the last {strikes.windowDays} days. You can still join as priority.
-            </p>
-          </div>
+          <Note kind="bad">{t("standingBlocked", { date: date(strikes.blockedUntil, { day: "numeric", month: "long" }) })} {t("blockedPriority")}</Note>
+        ) : strikes.strikes ? (
+          <Note kind="warn">{t("standingWarn", { n: strikes.strikes, limit: strikes.limit, days: strikes.windowDays })}</Note>
         ) : (
-          <div className={`alert ${strikes.strikes ? "alert-warning" : "alert-success"}`} role="status">
-            {strikes.strikes === 0
-              ? "Good standing: no missed turns."
-              : `${strikes.strikes} of ${strikes.limit} missed turns in the last ${strikes.windowDays} days. One more pauses walk-in joining.`}
-          </div>
+          <p>{t("standingGood")}</p>
         )}
       </section>
 
-      <section className="mb-4" aria-labelledby="active-heading">
-        <h2 id="active-heading" className="h5">
-          In line now
-        </h2>
-        <TicketList
-          tickets={me.activeTickets}
-          emptyTitle="You're not in any queue"
-          emptyAction={
-            <Link to="/" className="btn btn-primary btn-sm">
-              Find a barber
-            </Link>
-          }
-        />
+      <section>
+        <h2 className="dk-h2">{t("pastVisits")}</h2>
+        {visits.length ? (
+          <ul className="dk-list">
+            {visits.map((v) => (
+              <li key={v.id} className="dk-split dk-linked">
+                <span>
+                  <Link to={`/my-turn/${v.id}`} className="stretched-link">{pick(v.barber, "name")}</Link>
+                  <span className="dk-muted d-block">{list(pick(v, "serviceName"), date(v.joinedAt, { day: "numeric", month: "long" }))}</span>
+                </span>
+                <span className={v.status === "no_show" ? "dk-danger" : "dk-muted"}>{t(STATUS[v.status])}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dk-muted">{t("noVisits")}</p>
+        )}
       </section>
 
-      <section aria-labelledby="history-heading">
-        <h2 id="history-heading" className="h5">
-          Past visits
-        </h2>
-        <TicketList tickets={me.pastTickets} emptyTitle="No visits yet" emptyMessage="Visits appear here after you join a queue." />
+      <section>
+        <h2 className="dk-h2">{t("language")}</h2>
+        <LangSwitch className="dk-lang--big" />
       </section>
+      <button type="button" className="btn btn-outline-primary mt-4" onClick={run} disabled={busy}>{t("logout")}</button>
     </div>
   );
 }

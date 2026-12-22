@@ -50,6 +50,13 @@ export function AuthProvider({ children }) {
 
   const recheck = useCallback(() => setCheckKey((k) => k + 1), []);
 
+  // After joining as a guest: pick up the new session without a loading screen.
+  const refreshUser = useCallback(async () => {
+    const me = await get("/api/me");
+    setUser(me.user);
+    return me.user;
+  }, []);
+
   const login = useCallback(async (values) => {
     const u = await post("/api/auth/login", values);
     setAuthError(null);
@@ -74,7 +81,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, authError, recheck, login, register, verifyCode, resendCode, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, authError, recheck, refreshUser, login, register, verifyCode, resendCode, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import NavBar from "./components/NavBar.jsx";
+import NavBar, { TabBar } from "./components/NavBar.jsx";
 import RequireAuth, { PublicOnly } from "./components/RequireAuth.jsx";
+import { useLang } from "./i18n/LangContext.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import BarberPage from "./pages/BarberPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
@@ -10,6 +11,8 @@ import JoinQueuePage from "./pages/JoinQueuePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MyTurnPage from "./pages/MyTurnPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import QrPage from "./pages/QrPage.jsx";
+import ShopPage from "./pages/ShopPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
 
 // Scroll to the top whenever the route changes.
@@ -22,30 +25,34 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const { t } = useLang();
   return (
-    <div className="d-flex flex-column min-vh-100">
+    <div className="dk-app">
       <a href="#main" className="visually-hidden-focusable dk-skip-link">
-        Skip to main content
+        {t("skip")}
       </a>
       <ScrollToTop />
       <NavBar />
-      <main id="main" className="flex-grow-1" tabIndex={-1}>
+      <main id="main" tabIndex={-1}>
         <Routes>
-          {/* Public: logged-out visitors start at /login */}
+          {/* Anyone: look around and join without an account */}
+          <Route path="/" element={<HomePage />} />
+          <Route path="/s/:shopId" element={<ShopPage />} />
+          <Route path="/barbers/:barberId" element={<BarberPage />} />
+          <Route path="/barbers/:barberId/join" element={<JoinQueuePage />} />
           <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
-          <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
-          {/* Customer accounts only */}
-          <Route path="/" element={<RequireAuth role="customer"><HomePage /></RequireAuth>} />
-          <Route path="/barbers/:barberId" element={<RequireAuth role="customer"><BarberPage /></RequireAuth>} />
-          <Route path="/barbers/:barberId/join" element={<RequireAuth role="customer"><JoinQueuePage /></RequireAuth>} />
+          <Route path="/signup" element={<PublicOnly allowGuest><SignupPage /></PublicOnly>} />
+          {/* Customers: with an account, or a guest on this phone */}
           <Route path="/my-turn" element={<RequireAuth role="customer"><MyTurnPage /></RequireAuth>} />
           <Route path="/my-turn/:ticketId" element={<RequireAuth role="customer"><MyTurnPage /></RequireAuth>} />
           <Route path="/account" element={<RequireAuth role="customer"><AccountPage /></RequireAuth>} />
-          {/* Shop owner accounts only */}
+          {/* Shop owners */}
           <Route path="/dashboard" element={<RequireAuth role="owner"><DashboardPage /></RequireAuth>} />
+          <Route path="/dashboard/qr" element={<RequireAuth role="owner"><QrPage /></RequireAuth>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
+      <TabBar />
     </div>
   );
 }

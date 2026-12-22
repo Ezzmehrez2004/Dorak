@@ -1,313 +1,190 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { get, post } from "../api/api.js";
 import FormField from "../components/FormField.jsx";
-import { EmptyState, ErrorState, LoadingState } from "../components/States.jsx";
-import TicketCard from "../components/TicketCard.jsx";
+import Line from "../components/Line.jsx";
+import { LoadingState, Note } from "../components/States.jsx";
+import { POLL_MS, RULES } from "../config.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
-import { formatMinutes } from "../utils/queue.js";
-import { validateJoin } from "../utils/validation.js";
+import { useLang } from "../i18n/LangContext.jsx";
+import { validateGuest, validateJoin } from "../utils/validation.js";
+import { BarberProblem } from "./BarberPage.jsx";
 
-const EMPTY_FORM = { serviceId: "", type: "walk_in", acceptFee: false };
+const ORDER = ["serviceId", "type", "acceptFee", "name", "phone"];
+const idOf = (values) => ({ serviceId: `service-${values.first}`, type: "type-walk_in", acceptFee: "accept-fee", name: "join-name", phone: "join-phone" });
 
-// Order used to move focus to the first field with an error.
-const FIELD_ORDER = ["serviceId", "type", "acceptFee"];
-const FIELD_IDS = {
-  serviceId: "join-service",
-  type: "join-type-priority",
-  acceptFee: "join-accept-fee",
-};
-
-const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
-
-// Route "/barbers/:barberId/join": the join-queue form (logged-in customers only).
+/*
+ * Route "/barbers/:barberId/join". Works with or without an account: a guest
+ * types a name and number, and their turn is kept on this phone.
+ * ?here=1 comes from the shop's QR code.
+ */
 export default function JoinQueuePage() {
   const { barberId } = useParams();
-  const { user } = useAuth();
-  const { data: barber, loading, error, reload } = useApi(() => get("/api/barber", { id: barberId }), [barberId]);
-  const me = useApi(() => get("/api/me"), []);
+  const [params] = useSearchParams();
+  const atShop = params.get("here") === "1";
+  const navigate = useNavigate();
+  const { user, loading: checking, refreshUser } = useAuth();
+  const { t, mins, pick, date, msg } = useLang();
+  const { data: barber, loading, error, reload } = useApi(() => get("/api/barber", { id: barberId }), [barberId], { pollMs: POLL_MS });
+  const me = useApi(() => get("/api/me"), [user?.id], { skip: user?.role !== "customer" });
 
-  const [values, setValues] = useState(EMPTY_FORM);
-  const [touched, setTouched] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-  const [status, setStatus] = useState("idle"); // idle | submitting | success | error
+  const [values, setValues] = useState({ serviceId: "", type: "walk_in", acceptFee: false, name: "", phone: "" });
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState(null);
-  const [ticket, setTicket] = useState(null);
-  const summaryRef = useRef(null);
-  const successRef = useRef(null);
+  const top = useRef(null);
 
-  useEffect(() => {
-    if (status === "success") successRef.current?.focus();
-  }, [status]);
-
-  // Customers with too many no-shows can only join as priority.
-  // Priority is capped per barber, so it may be full; then only walk-in is open.
-  const blocked = me.data?.strikes.blocked ?? false;
+  const blocked = me.data?.strikes?.blocked ?? false;
   const priorityFull = barber?.priorityFull ?? false;
-  const noOption = blocked && priorityFull;
+  // The first service is the usual one: start with it chosen.
+  useEffect(() => {
+    if (barber?.services.length) setValues((v) => (v.serviceId ? v : { ...v, serviceId: String(barber.services[0].id) }));
+  }, [barber]);
   useEffect(() => {
     if (blocked && !priorityFull) setValues((v) => ({ ...v, type: "priority" }));
-    else if (priorityFull) setValues((v) => (v.type === "priority" ? { ...v, type: "walk_in", acceptFee: false } : v));
+    else if (priorityFull) setValues((v) => ({ ...v, type: "walk_in", acceptFee: false }));
   }, [blocked, priorityFull]);
 
-  if ((loading && !barber) || (me.loading && !me.data)) return <div className="container py-4"><LoadingState label="Loading the form…" /></div>;
-  if (error && !barber) {
-    return (
-      <div className="container py-4">
-        {error.status === 404 || error.status === 400 ? (
-          <EmptyState title="We couldn't find that barber">
-            <Link to="/" className="btn btn-primary btn-sm">
-              Find a barber
-            </Link>
-          </EmptyState>
-        ) : (
-          <ErrorState message={error.message} onRetry={reload} />
-        )}
-      </div>
-    );
-  }
+  if (checking || (loading && !barber) || (me.loading && !me.data)) return <div className="container dk-page"><LoadingState /></div>;
+  if (error && !barber) return <BarberProblem error={error} reload={reload} />;
 
-  const serviceIds = barber.services.map((s) => s.id);
-  const clientErrors = validateJoin(values, serviceIds);
-  const fieldErrors = { ...(serverError?.fields || {}), ...clientErrors };
-  const visibleError = (field) => ((touched[field] || submitted) && fieldErrors[field]) || null;
-  const errorCount = Object.keys(clientErrors).length;
-  const selectedService = barber.services.find((s) => s.id === Number(values.serviceId));
-  const estimate = values.type === "priority" ? barber.priorityWaitMinutes : barber.waitMinutes;
-
-  const update = (field) => (event) => {
-    const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+  const guest = !user;
+  const problems = { ...validateJoin(values, barber.services.map((s) => s.id)), ...(guest ? validateGuest(values) : {}) };
+  const shown = (field) => (tried && problems[field]) || serverError?.fields?.[field] || null;
+  const set = (field) => (e) => {
+    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setValues((v) => ({ ...v, [field]: value }));
-    if (serverError) {
-      setServerError(null);
-      setStatus("idle");
-    }
-  };
-  // Skip when focus moves to the submit button, so the button doesn't shift mid-click.
-  const markTouched = (field) => (event) => {
-    if (event?.relatedTarget?.type === "submit") return;
-    setTouched((t) => ({ ...t, [field]: true }));
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setSubmitted(true);
     setServerError(null);
+  };
 
-    if (errorCount) {
-      summaryRef.current?.focus();
+  const submit = async (event) => {
+    event.preventDefault();
+    setTried(true);
+    setServerError(null);
+    const first = ORDER.find((f) => problems[f]);
+    if (first) {
+      document.getElementById(idOf({ first: barber.services[0]?.id })[first])?.focus();
       return;
     }
-
-    setStatus("submitting");
+    setBusy(true);
     try {
-      const result = await post("/api/queue/join", { ...values, barberId: barber.id });
-      setTicket(result);
-      setStatus("success");
+      const ticket = await post("/api/queue/join", {
+        barberId: barber.id, serviceId: values.serviceId, type: values.type, acceptFee: values.acceptFee, atShop,
+        ...(guest ? { name: values.name, phone: values.phone } : {}),
+      });
+      if (guest) await refreshUser();
+      navigate(`/my-turn/${ticket.id}`, { replace: true });
     } catch (err) {
-      setServerError({ message: err.message, fields: err.fields, status: err.status });
-      setStatus("error");
-      summaryRef.current?.focus();
+      setServerError(err);
+      setBusy(false);
+      top.current?.scrollIntoView({ block: "center" });
     }
   };
 
-  const focusField = (field) => (event) => {
-    event.preventDefault();
-    document.getElementById(FIELD_IDS[field])?.focus();
-  };
-
-  if (status === "success" && ticket) {
-    return (
-      <div className="container py-4 dk-narrow">
-        <div className="alert alert-success" role="status">
-          <h1 className="h4 mb-1" tabIndex={-1} ref={successRef}>
-            You're in the queue
-          </h1>
-          <p className="mb-0">
-            Ticket <strong>#{ticket.id}</strong> is saved on your account under "My turn". When you're 2nd in line, we'll
-            ask you to confirm you're on your way.
-          </p>
-        </div>
-        <TicketCard ticket={ticket} />
-        <div className="d-flex flex-wrap gap-2 mt-4">
-          <Link to={`/my-turn/${ticket.id}`} className="btn btn-primary">
-            Track my turn
-          </Link>
-          <Link to={`/barbers/${barber.id}`} className="btn btn-outline-primary">
-            Back to {barber.name}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const shownErrors = submitted ? FIELD_ORDER.filter((f) => fieldErrors[f]) : [];
+  const name = pick(barber, "name");
+  const wait = values.type === "priority" ? barber.priorityWaitMinutes : barber.waitMinutes;
+  const waiting = barber.queueLength - (barber.chairBusy ? 1 : 0);
+  // Preview: you at the end of the line, or behind other priority customers.
+  const place = values.type === "priority" ? barber.priorityWaiting + 1 : waiting + 1;
 
   return (
-    <div className="container py-4 dk-narrow">
-      <nav aria-label="Breadcrumb">
-        <ol className="breadcrumb small">
-          <li className="breadcrumb-item">
-            <Link to="/">Find a barber</Link>
-          </li>
-          <li className="breadcrumb-item">
-            <Link to={`/barbers/${barber.id}`}>{barber.name}</Link>
-          </li>
-          <li className="breadcrumb-item active" aria-current="page">
-            Join queue
-          </li>
-        </ol>
-      </nav>
+    <div className="container dk-page dk-narrow">
+      <h1 className="dk-h1">{t("joinTitle", { name })}</h1>
 
-      <h1 className="dk-page-title">Join {barber.name}'s queue</h1>
-      <p className="text-secondary">
-        {barber.shop.name}, {barber.shop.area}.
-      </p>
-      <p className="dk-joining-as">
-        Joining as <strong>{user.name}</strong> ({user.phone.slice(0, 3)} •••• {user.phone.slice(-4)}). The barber sees
-        your first name and the last 3 digits of your number.
-      </p>
+      <div className="dk-stage dk-stage--slim">
+        <Line busy={barber.chairBusy} waiting={waiting + 1} you={place} className="dk-line--mid" />
+        <p className="dk-stage__say">{wait <= 0 ? t("waitNone") : t("waitIfJoin", { time: mins(wait) })}</p>
+      </div>
+      {barber.stale && <Note kind="warn">{t("staleWarning")}</Note>}
 
-      {blocked && (
-        <div className="alert alert-warning" role="status">
-          You missed {me.data.strikes.strikes} turns in the last {me.data.strikes.windowDays} days, so walk-in joining is
-          paused until {dateFormat.format(new Date(me.data.strikes.blockedUntil))}.{" "}
-          {noOption
-            ? `Priority is also full for ${barber.name} right now. Try again when a priority customer is seated, or choose another barber.`
-            : "You can still join as priority."}
-        </div>
-      )}
-
-      <div ref={summaryRef} tabIndex={-1} className="dk-summary-anchor">
-        {status === "error" && serverError && (
-          <div className="alert alert-danger" role="alert">
-            <p className="fw-semibold mb-0">{serverError.message}</p>
-            {serverError.status === 409 && !serverError.fields?.type && (
-              <Link to="/my-turn" className="alert-link">
-                Open my ticket
-              </Link>
-            )}
-          </div>
+      <div ref={top}>
+        {serverError && (
+          <Note kind="bad">
+            {msg(serverError.message)}{" "}
+            {serverError.status === 409 && user && !serverError.fields?.type && <Link to="/my-turn">{t("openTicket")}</Link>}
+          </Note>
         )}
-        {shownErrors.length > 0 && status !== "error" && (
-          <div className="alert alert-danger" role="alert">
-            <p className="fw-semibold mb-1">
-              Fix {shownErrors.length} {shownErrors.length === 1 ? "field" : "fields"} to join the queue:
-            </p>
-            <ul className="mb-0">
-              {shownErrors.map((f) => (
-                <li key={f}>
-                  <a href={`#${FIELD_IDS[f]}`} onClick={focusField(f)} className="alert-link">
-                    {fieldErrors[f]}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {blocked && (
+          <Note kind="warn">
+            {t("blocked", { n: me.data.strikes.strikes, date: date(me.data.strikes.blockedUntil, { day: "numeric", month: "long" }) })}{" "}
+            {priorityFull ? t("priorityFull") : t("blockedPriority")}
+          </Note>
         )}
       </div>
 
-      <form className="card dk-card" onSubmit={handleSubmit} noValidate>
-        <div className="card-body">
-          <FormField id="join-service" label="Service" error={visibleError("serviceId")}>
-            <select className="form-select" value={values.serviceId} onChange={update("serviceId")} onBlur={markTouched("serviceId")}>
-              <option value="">Choose a service</option>
-              {barber.services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}: {s.price} EGP, {s.duration} min
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <fieldset className="mb-3">
-            <legend className="form-label fs-6">How do you want to wait?</legend>
-            <div className="dk-choice">
-              <input
-                className="btn-check"
-                type="radio"
-                name="type"
-                id="join-type-walk_in"
-                value="walk_in"
-                checked={values.type === "walk_in"}
-                onChange={update("type")}
-                disabled={blocked}
-              />
-              <label className="btn dk-choice__option" htmlFor="join-type-walk_in">
-                <span className="fw-semibold d-block">Walk-in</span>
-                <span className="small">
-                  {blocked
-                    ? "Paused on your account."
-                    : `Free. ${barber.waitMinutes <= 0 ? "No wait right now." : `About ${formatMinutes(barber.waitMinutes)}.`}`}
-                </span>
-              </label>
-
-              <input
-                className="btn-check"
-                type="radio"
-                name="type"
-                id="join-type-priority"
-                value="priority"
-                checked={values.type === "priority"}
-                onChange={update("type")}
-                disabled={priorityFull}
-              />
-              <label className="btn dk-choice__option" htmlFor="join-type-priority">
-                <span className="fw-semibold d-block">Priority, {barber.priorityFee} EGP</span>
-                <span className="small">
-                  {priorityFull
-                    ? `Full: ${barber.priorityLimit} priority customers already waiting.`
-                    : `Served before walk-ins. ${
-                        barber.priorityWaitMinutes <= 0 ? "You'd be next." : `About ${formatMinutes(barber.priorityWaitMinutes)}.`
-                      } ${barber.priorityLimit - barber.priorityWaiting} of ${barber.priorityLimit} spots left.`}
-                </span>
-              </label>
-            </div>
-            {visibleError("type") && (
-              <div id="join-type-error" className="invalid-feedback d-block">
-                {visibleError("type")}
-              </div>
-            )}
-          </fieldset>
-
-          {values.type === "priority" && (
-            <div className="mb-3">
-              <div className="form-check">
-                <input
-                  className={`form-check-input${visibleError("acceptFee") ? " is-invalid" : ""}`}
-                  type="checkbox"
-                  id="join-accept-fee"
-                  checked={values.acceptFee}
-                  onChange={update("acceptFee")}
-                  aria-invalid={visibleError("acceptFee") ? true : undefined}
-                  aria-describedby={visibleError("acceptFee") ? "join-accept-fee-error" : "join-accept-fee-hint"}
-                />
-                <label className="form-check-label" htmlFor="join-accept-fee">
-                  I'll pay the {barber.priorityFee} EGP priority fee at the shop
+      <form className="dk-form" onSubmit={submit} noValidate>
+        <fieldset>
+          <legend className="dk-h3">{t("chooseService")}</legend>
+          <div className="dk-picks">
+            {barber.services.map((s) => (
+              <div key={s.id}>
+                <input className="btn-check" type="radio" name="service" id={`service-${s.id}`} value={s.id} checked={values.serviceId === String(s.id)} onChange={set("serviceId")} />
+                <label className="dk-pick" htmlFor={`service-${s.id}`}>
+                  <strong>{pick(s, "name")}</strong>
+                  <span>{t("egp", { n: s.price })}</span>
                 </label>
               </div>
-              <div id="join-accept-fee-hint" className="form-text">
-                The fee rises when the queue is long. Demo build: no payment is taken.
-              </div>
-              {visibleError("acceptFee") && (
-                <div id="join-accept-fee-error" className="invalid-feedback d-block">
-                  {visibleError("acceptFee")}
-                </div>
-              )}
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="dk-h3">{t("howWait")}</legend>
+          <div className="dk-picks dk-picks--two">
+            <div>
+              <input className="btn-check" type="radio" name="type" id="type-walk_in" value="walk_in" checked={values.type === "walk_in"} onChange={set("type")} disabled={blocked} />
+              <label className="dk-pick" htmlFor="type-walk_in">
+                <strong>{t("walkIn")}</strong>
+                <span>{t("walkInHint")}</span>
+              </label>
+            </div>
+            <div>
+              <input className="btn-check" type="radio" name="type" id="type-priority" value="priority" checked={values.type === "priority"} onChange={set("type")} disabled={priorityFull} />
+              <label className="dk-pick" htmlFor="type-priority">
+                <strong>
+                  {t("priority")} +{t("egp", { n: barber.priorityFee })}
+                </strong>
+                <span>{priorityFull ? t("priorityFull") : t("priorityHint", { time: barber.priorityWaitMinutes <= 0 ? t("waitNone") : mins(barber.priorityWaitMinutes) })}</span>
+              </label>
+            </div>
+          </div>
+          {shown("type") && <div className="invalid-feedback d-block">{msg(shown("type"))}</div>}
+          {values.type === "priority" && (
+            <div className="form-check mt-3">
+              <input className={`form-check-input${shown("acceptFee") ? " is-invalid" : ""}`} type="checkbox" id="accept-fee" checked={values.acceptFee} onChange={set("acceptFee")} />
+              <label className="form-check-label" htmlFor="accept-fee">{t("acceptFee", { n: barber.priorityFee })}</label>
+              {shown("acceptFee") && <div className="invalid-feedback d-block">{msg(shown("acceptFee"))}</div>}
             </div>
           )}
+        </fieldset>
 
-          <div className="dk-estimate mb-3" aria-live="polite">
-            Estimated wait if you join now: <strong>{estimate <= 0 ? "under 5 min" : formatMinutes(estimate)}</strong>
-            {selectedService && <>. Your {selectedService.name.toLowerCase()} takes about {selectedService.duration} min.</>}
+        {guest ? (
+          <div className="dk-two">
+            <FormField id="join-name" label={t("yourName")} hint={t("yourNameHint")} error={shown("name")} className="">
+              <input type="text" autoComplete="name" dir="auto" className="form-control" value={values.name} onChange={set("name")} />
+            </FormField>
+            <FormField id="join-phone" label={t("mobile")} hint={t("mobileHint")} error={shown("phone")} className="">
+              <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="form-control" value={values.phone} onChange={set("phone")} />
+            </FormField>
           </div>
+        ) : (
+          <p className="dk-muted mb-0">{t("joiningAs", { name: user.name })}</p>
+        )}
 
-          <button type="submit" className="btn btn-primary btn-lg w-100" disabled={status === "submitting" || noOption}>
-            {status === "submitting" && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>}
-            {status === "submitting" ? "Joining…" : "Join the queue"}
+        <p className="dk-muted mb-0">{atShop ? t("joinHereNote") : t("joinRules", { n: RULES.confirmWindowMinutes })}</p>
+
+        <div className="dk-submit">
+          <button type="submit" className="btn btn-primary btn-lg w-100" disabled={busy || user?.role === "owner" || (blocked && priorityFull)}>
+            {busy ? t("joining") : t("joinLine")}
           </button>
         </div>
+        {guest && (
+          <p className="text-center mb-0">
+            {t("haveAccount")}{" "}
+            <Link to="/login" state={{ from: `/barbers/${barber.id}/join${atShop ? "?here=1" : ""}` }}>{t("login")}</Link>
+          </p>
+        )}
       </form>
     </div>
   );

@@ -20,9 +20,23 @@ We worked on the project together on Ezz's laptop, so the code was uploaded to G
 
 > **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
 
+## What changed after the course (December 2026)
+
+The course version is in the history. The site is now being tried as a real product:
+
+- **Arabic first**, English as a switch at the top of every page and on the login page (`src/i18n/`).
+- **No login to look around or join.** Guests give a name and number; their turn is kept on that phone only, so typing someone's number never opens their account. Accounts are optional.
+- **The barber's screen** (`/dashboard`): "Next" finishes one customer and seats the next, "New customer" adds a walk-in with one tap.
+- **Shop QR code** (`/dashboard/qr`): a poster to print. It opens `/s/:shopId`, where people in the shop take a turn.
+- Waits are marked as unreliable when the barber hasn't updated the line, and lines left open overnight are cleared.
+- Who is in line is no longer shown to other customers.
+- New look and logo. The migrations `20261222120000` and `20261222120100` run by themselves on deploy.
+
+Some descriptions below are from the course version.
+
 ## Account types
 
-The site opens on the **login page**. Where you land depends on the account type:
+The site opens on the list of barbers. Where you land after logging in depends on the account type:
 - **Customer accounts** see the booking side only: Find a barber, My turn, Account.
 - **Shop owner accounts** see only the dashboard for their own shop.
 

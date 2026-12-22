@@ -2,6 +2,8 @@
 
 // How often live pages re-fetch the queue (milliseconds).
 export const POLL_MS = 30000;
+// The barber's own screen refreshes faster.
+export const OWNER_POLL_MS = 10000;
 
 /*
  * Where the Express API lives. Leave VITE_API_URL empty when the API is

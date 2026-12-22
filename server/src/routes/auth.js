@@ -66,7 +66,7 @@ router.post("/register", signupLimiter, async (req, res, next) => {
     requireSms();
     assertValid(validateRegister(req.body));
     const phone = normalizePhone(req.body.phone);
-    const exists = await pool.query("SELECT 1 FROM users WHERE phone = $1", [phone]);
+    const exists = await pool.query("SELECT 1 FROM users WHERE phone = $1 AND verified", [phone]);
     if (exists.rowCount) {
       throw new ApiError(409, "An account with this number already exists.", {
         phone: "This number already has an account. Log in instead.",
@@ -168,8 +168,8 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     assertValid(validateLogin(req.body));
     const phone = normalizePhone(req.body.phone);
     const { rows } = await pool.query(
-      `SELECT u.*, s.name AS shop_name, s.area AS shop_area
-         FROM users u LEFT JOIN shops s ON s.id = u.shop_id WHERE u.phone = $1`,
+      `SELECT u.*, s.name AS shop_name, s.area AS shop_area, s.name_ar AS shop_name_ar, s.area_ar AS shop_area_ar
+         FROM users u LEFT JOIN shops s ON s.id = u.shop_id WHERE u.phone = $1 AND u.verified`,
       [phone],
     );
     const user = rows[0];
@@ -209,7 +209,7 @@ export async function me(req, res, next) {
     const pastRows = rows.filter((r) => r.status !== "waiting" && r.status !== "in_chair").slice(0, 10);
     res.json({
       user: publicUser(user),
-      strikes: await strikeStatus(pool, user.id, now),
+      strikes: await strikeStatus(pool, user, now),
       activeTickets: await Promise.all(activeRows.map((r) => ticketView(pool, r.id, now))),
       pastTickets: await Promise.all(pastRows.map((r) => ticketView(pool, r.id, now))),
     });

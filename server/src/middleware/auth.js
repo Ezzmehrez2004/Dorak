@@ -44,8 +44,8 @@ export async function loadUser(req, res, next) {
   }
   try {
     const { rows } = await pool.query(
-      `SELECT u.id, u.role, u.name, u.phone, u.shop_id,
-              s.name AS shop_name, s.area AS shop_area
+      `SELECT u.id, u.role, u.name, u.phone, u.shop_id, u.verified,
+              s.name AS shop_name, s.area AS shop_area, s.name_ar AS shop_name_ar, s.area_ar AS shop_area_ar
          FROM users u LEFT JOIN shops s ON s.id = u.shop_id
         WHERE u.id = $1`,
       [Number(payload.sub)],
@@ -81,6 +81,9 @@ export function publicUser(user) {
     role: user.role,
     name: user.name,
     phone: user.phone,
-    shop: user.shop_id ? { id: user.shop_id, name: user.shop_name, area: user.shop_area } : null,
+    guest: user.verified === false,
+    shop: user.shop_id
+      ? { id: user.shop_id, name: user.shop_name, area: user.shop_area, nameAr: user.shop_name_ar, areaAr: user.shop_area_ar }
+      : null,
   };
 }

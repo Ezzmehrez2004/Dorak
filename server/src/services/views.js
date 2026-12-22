@@ -3,21 +3,23 @@
  * Milestone 1 mock API exactly, so the pages did not need to change.
  */
 import { RULES } from "../../../shared/rules.js";
-import { maskName, priorityFee, remainingMinutes, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
+import { chairOverdue, priorityFee, remainingMinutes, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
 import { activeEntriesByBarber, ENTRY_COLUMNS, rankQueue, toEntry } from "./queueData.js";
 
 const MIN = 60 * 1000;
 const ms = (value) => (value ? new Date(value).getTime() : null);
 
 function shopView(row) {
-  return { id: row.shop_id, name: row.shop_name, area: row.shop_area, address: row.shop_address, hours: row.shop_hours };
+  return { id: row.shop_id, name: row.shop_name, area: row.shop_area, address: row.shop_address, hours: row.shop_hours,
+    nameAr: row.shop_name_ar, areaAr: row.shop_area_ar, addressAr: row.shop_address_ar, hoursAr: row.shop_hours_ar };
 }
 
 // Barbers with their shop, rating and lowest price.
 export async function loadBarbers(db, { barberIds = null, shopId = null } = {}) {
   const { rows } = await db.query(
-    `SELECT b.id, b.shop_id, b.name, b.specialty, b.years,
+    `SELECT b.id, b.shop_id, b.name, b.specialty, b.years, b.name_ar, b.specialty_ar,
             sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address, sh.hours AS shop_hours,
+            sh.name_ar AS shop_name_ar, sh.area_ar AS shop_area_ar, sh.address_ar AS shop_address_ar, sh.hours_ar AS shop_hours_ar,
             (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM reviews r WHERE r.barber_id = b.id) AS rating,
             (SELECT COUNT(*) FROM reviews r WHERE r.barber_id = b.id) AS review_count,
             (SELECT MIN(price) FROM services sv WHERE sv.barber_id = b.id) AS from_price
@@ -39,6 +41,11 @@ export function barberSummary(row, queue, now) {
     name: row.name,
     specialty: row.specialty,
     years: row.years,
+    nameAr: row.name_ar,
+    specialtyAr: row.specialty_ar,
+    chairBusy: queue.some((e) => e.status === "in_chair"),
+    // The barber probably forgot to press Next, so the wait can't be trusted.
+    stale: queue.some((e) => chairOverdue(e, now)),
     shop: shopView(row),
     rating: row.rating === null ? null : Number(row.rating),
     reviewCount: row.review_count,
@@ -73,12 +80,12 @@ export function confirmState(entry, now) {
   return { state: "not_yet" };
 }
 
-// What anyone may see about a queue entry: first name and initial only.
+// What anyone may see about a queue entry: never who it is.
 export function publicQueueEntry(e) {
   return {
     id: e.id,
-    displayName: maskName(e.customerName),
     serviceName: e.serviceName,
+    serviceNameAr: e.serviceNameAr,
     type: e.type,
     status: e.status,
     position: e.position,
@@ -88,7 +95,7 @@ export function publicQueueEntry(e) {
 
 const EVENT_TEXT = {
   joined: (d) => `Joined as ${d.type === "priority" ? `priority (${d.priorityFee} EGP)` : "walk-in"}`,
-  confirm_requested: (d) => `Asked to confirm "on my way" (${d.windowMinutes} min to answer)`,
+  confirm_requested: (d) => `Asked to confirm "on my way" (${d.windowMinutes ?? RULES.confirmWindowMinutes} min to answer)`,
   confirmed: () => "Confirmed they are on the way",
   moved_back: (d) => `Moved to the back: no confirmation in time (${d.movesLeft} more means no-show)`,
   auto_no_show: () => "Marked no-show automatically: missed the confirmation twice",
@@ -105,10 +112,11 @@ export function eventView(row) {
     entryId: row.entry_id,
     action: row.action,
     actor: row.actor,
+    details: row.details || {},
     text: describe ? describe(row.details || {}) : row.action,
     at: ms(row.created_at),
     ...(row.customer_name ? { customerName: row.customer_name } : {}),
-    ...(row.barber_name ? { barberName: row.barber_name } : {}),
+    ...(row.barber_name ? { barberName: row.barber_name, barberNameAr: row.barber_name_ar } : {}),
   };
 }
 
@@ -116,7 +124,8 @@ export function eventView(row) {
 export async function ticketView(db, entryId, now) {
   const { rows } = await db.query(
     `SELECT ${ENTRY_COLUMNS},
-            b.name AS barber_name, sh.id AS shop_id, sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address,
+            b.name AS barber_name, b.name_ar AS barber_name_ar, sh.id AS shop_id, sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address,
+            sh.name_ar AS shop_name_ar, sh.area_ar AS shop_area_ar, sh.address_ar AS shop_address_ar, sh.hours AS shop_hours, sh.hours_ar AS shop_hours_ar,
             EXISTS (SELECT 1 FROM reviews r WHERE r.queue_entry_id = e.id) AS has_review,
             (SELECT r.id FROM reviews r WHERE r.queue_entry_id = e.id) AS review_id
        FROM queue_entries e
@@ -129,7 +138,8 @@ export async function ticketView(db, entryId, now) {
   const row = rows[0];
   const entry = toEntry(row);
   const byBarber = await activeEntriesByBarber(db, [entry.barberId]);
-  const inQueue = rankQueue(byBarber.get(entry.barberId), now).find((e) => e.id === entry.id);
+  const line = rankQueue(byBarber.get(entry.barberId), now);
+  const inQueue = line.find((e) => e.id === entry.id);
   const events = await db.query("SELECT * FROM queue_events WHERE entry_id = $1 ORDER BY id", [entryId]);
 
   return {
@@ -139,6 +149,7 @@ export async function ticketView(db, entryId, now) {
     status: entry.status,
     priorityFee: entry.priorityFee,
     serviceName: entry.serviceName,
+    serviceNameAr: entry.serviceNameAr,
     duration: entry.duration,
     joinedAt: entry.joinedAt,
     position: inQueue ? inQueue.position : null,
@@ -147,8 +158,11 @@ export async function ticketView(db, entryId, now) {
     remainingMinutes: entry.status === "in_chair" ? remainingMinutes(entry, now) : null,
     confirm: confirmState(entry, now),
     movedBack: entry.movedBack,
-    barber: { id: entry.barberId, name: row.barber_name },
-    shop: { id: row.shop_id, name: row.shop_name, area: row.shop_area, address: row.shop_address },
+    barber: { id: entry.barberId, name: row.barber_name, nameAr: row.barber_name_ar },
+    shop: shopView(row),
+    chairBusy: line.some((e) => e.status === "in_chair"),
+    stale: line.some((e) => chairOverdue(e, now)),
+    source: entry.source,
     hasReview: row.has_review,
     reviewId: row.review_id,
     history: events.rows.map(eventView),

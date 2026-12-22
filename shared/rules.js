@@ -11,6 +11,9 @@ export const RULES = {
   strikeLimit: 2, // no-shows within the window that trigger a block
   strikeWindowDays: 30,
   blockDays: 7, // walk-in joining blocked for this long after the limit is hit
+  chairOverdueMinutes: 20, // this long past a service's usual time: the shown wait can't be trusted
+  chairLeftoverHours: 5, // still "in the chair" after this long: the barber forgot, close it
+  waitingLeftoverHours: 12, // still waiting after this long: left over from yesterday
   maxPriorityWaiting: 2, // at most this many priority customers waiting per barber, so walk-ins aren't bumped endlessly
 };
 

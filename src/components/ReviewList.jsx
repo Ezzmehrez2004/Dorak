@@ -1,35 +1,23 @@
-import { EmptyState } from "./States.jsx";
+import { useLang } from "../i18n/LangContext.jsx";
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-
-// Verified reviews on a barber's profile.
+// Verified reviews on a barber's page.
 export default function ReviewList({ reviews }) {
-  if (!reviews.length) {
-    return (
-      <EmptyState
-        title="No reviews yet"
-        message="Reviews appear here after customers finish a visit through Dorak."
-      />
-    );
-  }
+  const { t, date } = useLang();
+  if (!reviews.length) return <p className="dk-muted">{t("noReviews")}</p>;
   return (
-    <ul className="list-unstyled dk-reviews mb-0">
+    <ul className="dk-list">
       {reviews.map((r) => (
-        <li key={r.id} className="dk-reviews__item">
-          <div className="d-flex flex-wrap justify-content-between gap-2">
-            <span>
-              <span className="dk-stars" aria-hidden="true">
-                {"★".repeat(r.rating)}
-                <span className="dk-stars__empty">{"★".repeat(5 - r.rating)}</span>
-              </span>
-              <span className="visually-hidden">{r.rating} out of 5 stars</span>
-              <span className="fw-semibold ms-2">{r.customerName}</span>
+        <li key={r.id}>
+          <div className="dk-split">
+            <strong><bdi>{r.customerName}</bdi></strong>
+            <span className="dk-stars" aria-hidden="true">
+              {"★".repeat(r.rating)}
+              <span className="dk-stars__off">{"★".repeat(5 - r.rating)}</span>
             </span>
-            <span className="small text-secondary">
-              Verified visit, {dateFormat.format(new Date(r.createdAt))}
-            </span>
+            <span className="visually-hidden">{t("ratedSr", { value: r.rating })}</span>
           </div>
-          {r.comment && <p className="mb-0 mt-1">{r.comment}</p>}
+          {r.comment && <p><bdi>{r.comment}</bdi></p>}
+          <p className="dk-muted">{t("verifiedVisit", { date: date(r.createdAt, { day: "numeric", month: "long" }) })}</p>
         </li>
       ))}
     </ul>

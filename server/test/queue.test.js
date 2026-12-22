@@ -21,12 +21,12 @@ describe("browsing", () => {
     assert.equal(ramy.waitMinutes, 0);
   });
 
-  test("a barber profile masks other customers' names", async () => {
+  test("a barber profile never says who is in line", async () => {
     const res = await request(app).get("/api/barber?id=1");
     assert.equal(res.status, 200);
     assert.equal(res.body.services.length, 3);
-    assert.ok(res.body.queue.every((e) => /^\S+( \S\.)?$/.test(e.displayName)));
-    assert.ok(res.body.queue.every((e) => e.phone === undefined && e.customerName === undefined));
+    assert.ok(res.body.queue.length > 0);
+    assert.ok(res.body.queue.every((e) => !["phone", "customerName", "displayName"].some((k) => k in e)));
   });
 
   test("bad and unknown barber ids answer 400 and 404", async () => {

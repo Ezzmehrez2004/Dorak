@@ -11,7 +11,7 @@ const ms = (value) => (value ? new Date(value).getTime() : null);
 export const ENTRY_COLUMNS = `
   e.id, e.barber_id, e.service_id, e.user_id, e.customer_name, e.phone, e.type, e.status,
   e.priority_fee, e.joined_at, e.started_at, e.finished_at, e.confirm_requested_at,
-  e.confirmed_at, e.moved_back, s.duration, s.name AS service_name`;
+  e.confirmed_at, e.moved_back, s.duration, s.name AS service_name, s.name_ar AS service_name_ar, e.source`;
 
 export function toEntry(row) {
   return {
@@ -20,7 +20,8 @@ export function toEntry(row) {
     serviceId: row.service_id,
     userId: row.user_id,
     customerName: row.customer_name,
-    phone: row.phone.trim(),
+    phone: row.phone ? row.phone.trim() : null,
+    source: row.source,
     type: row.type,
     status: row.status,
     priorityFee: row.priority_fee,
@@ -32,6 +33,7 @@ export function toEntry(row) {
     movedBack: row.moved_back,
     duration: row.duration,
     serviceName: row.service_name,
+    serviceNameAr: row.service_name_ar,
   };
 }
 

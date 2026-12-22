@@ -7,6 +7,8 @@
  * and duration (minutes of the chosen service).
  */
 
+import { RULES } from "./rules.js";
+
 const MIN = 60 * 1000;
 export const ACTIVE_STATUSES = ["in_chair", "waiting"];
 
@@ -31,6 +33,11 @@ export function remainingMinutes(entry, now = Date.now()) {
     return Math.max(5, Math.round(entry.duration - elapsed));
   }
   return entry.duration;
+}
+
+// True when the customer in the chair is well past the usual time.
+export function chairOverdue(entry, now = Date.now()) {
+  return entry.status === "in_chair" && !!entry.startedAt && now - entry.startedAt > (entry.duration + RULES.chairOverdueMinutes) * MIN;
 }
 
 // Wait for the entry at `index` in an ordered queue = time of everyone ahead.

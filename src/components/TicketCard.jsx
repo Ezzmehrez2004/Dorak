@@ -1,76 +1,53 @@
-import { formatMinutes, ordinal } from "../utils/queue.js";
+import { useLang } from "../i18n/LangContext.jsx";
+import Line from "./Line.jsx";
 
-/*
- * The customer's queue ticket: ticket number on the stub, live position
- * and estimated wait on the body. Shown after joining and on "My turn".
- */
-function statusLine(ticket) {
-  switch (ticket.status) {
-    case "in_chair":
-      return { title: "You're in the chair", detail: `About ${formatMinutes(ticket.remainingMinutes)} left.` };
-    case "served":
-      return { title: "All done", detail: "Your visit is marked as served." };
-    case "cancelled":
-      return { title: "You left the queue", detail: "Leaving early doesn't count as a no-show." };
-    case "no_show":
-      return { title: "Ticket closed", detail: "The shop marked this ticket as a no-show. Join again if you still need a cut." };
-    default:
-      if (ticket.peopleAhead === 0) return { title: "You're next", detail: "Head to the shop now." };
-      return {
-        title: `You're ${ordinal(ticket.position)} in line`,
-        detail: `${ticket.peopleAhead} ${ticket.peopleAhead === 1 ? "person" : "people"} ahead of you.`,
-      };
-  }
-}
-
-export default function TicketCard({ ticket, headingLevel = 2 }) {
-  const Heading = `h${headingLevel}`;
-  const { title, detail } = statusLine(ticket);
+// Your turn: how many are ahead, drawn as the line with you in it.
+export default function TicketCard({ ticket }) {
+  const { t, num, mins, pick, list } = useLang();
   const waiting = ticket.status === "waiting";
+  const inChair = ticket.status === "in_chair";
+  const place = waiting ? ticket.position - (ticket.chairBusy ? 1 : 0) : null;
+
+  const head = () => {
+    if (inChair) return { title: t("youInChair"), sub: t("youInChairHint") };
+    if (ticket.status === "served") return { title: t("served"), sub: t("servedHint") };
+    if (ticket.status === "cancelled") return { title: t("leftTitle"), sub: t("leftHint") };
+    if (ticket.status === "no_show") return { title: t("noShowTitle"), sub: t("noShowHint") };
+    if (ticket.peopleAhead === 0) return { title: t("goNow"), sub: null };
+    if (place === 1) return { title: t("youAreNext"), sub: t("estimated", { time: mins(ticket.waitMinutes) }) };
+    return { big: num(ticket.peopleAhead), title: t("aheadOf"), sub: ticket.waitMinutes <= 0 ? t("estimatedNow") : t("estimated", { time: mins(ticket.waitMinutes) }) };
+  };
+  const { big, title, sub } = head();
 
   return (
-    <section className={`dk-ticket dk-ticket--${ticket.status}`} aria-label={`Ticket ${ticket.id}`}>
-      <div className="dk-ticket__stub">
-        <span className="dk-ticket__label">Ticket</span>
-        <span className="dk-ticket__number">{ticket.id}</span>
-        {ticket.type === "priority" && <span className="dk-ticket__priority">Priority</span>}
+    <section className={`dk-ticket${waiting || inChair ? "" : " dk-ticket--past"}`} aria-label={t("ticketNo", { n: ticket.id })}>
+      <div className="dk-ticket__top" aria-live="polite">
+        {(waiting || inChair) && <Line busy={ticket.chairBusy} waiting={place || 0} you={place} youInChair={inChair} max={6} className="dk-line--big" />}
+        <p className={`dk-ticket__title${big ? " dk-ticket__title--count" : ""}`}>
+          {big && <span className="dk-ticket__big">{big}</span>} {title}
+        </p>
+        {sub && <p className="dk-ticket__sub">{sub}</p>}
       </div>
-      <div className="dk-ticket__body">
-        <Heading className="dk-ticket__title">{title}</Heading>
-        <p className="mb-2">{detail}</p>
-        {waiting && ticket.confirm?.state === "confirmed" && (
-          <p className="dk-ticket__confirmed mb-2">You confirmed you're on your way.</p>
+      <dl className="dk-ticket__facts">
+        <div>
+          <dt>{t("barber")}</dt>
+          <dd>{pick(ticket.barber, "name")}</dd>
+        </div>
+        <div>
+          <dt>{t("address")}</dt>
+          <dd>{list(pick(ticket.shop, "name"), pick(ticket.shop, "address"), pick(ticket.shop, "area"))}</dd>
+        </div>
+        <div>
+          <dt>{t("service")}</dt>
+          <dd>{pick(ticket, "serviceName")}</dd>
+        </div>
+        {ticket.type === "priority" && (
+          <div>
+            <dt>{t("fee")}</dt>
+            <dd>{t("payAtShop", { n: ticket.priorityFee })}</dd>
+          </div>
         )}
-        {waiting && (
-          <p className="dk-ticket__wait mb-2">
-            Estimated wait <strong>{ticket.waitMinutes <= 0 ? "under 5 min" : formatMinutes(ticket.waitMinutes)}</strong>
-          </p>
-        )}
-        <dl className="dk-ticket__details mb-0">
-          <div>
-            <dt>Barber</dt>
-            <dd>{ticket.barber.name}</dd>
-          </div>
-          <div>
-            <dt>Shop</dt>
-            <dd>
-              {ticket.shop.name}, {ticket.shop.address}, {ticket.shop.area}
-            </dd>
-          </div>
-          <div>
-            <dt>Service</dt>
-            <dd>
-              {ticket.serviceName} ({ticket.duration} min)
-            </dd>
-          </div>
-          {ticket.type === "priority" && (
-            <div>
-              <dt>Priority fee</dt>
-              <dd>{ticket.priorityFee} EGP, paid at the shop (demo: no payment taken)</dd>
-            </div>
-          )}
-        </dl>
-      </div>
+      </dl>
     </section>
   );
 }

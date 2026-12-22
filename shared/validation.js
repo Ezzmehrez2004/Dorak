@@ -11,7 +11,9 @@ export const EGYPT_MOBILE = /^01[0125]\d{8}$/;
 const NAME_PATTERN = /^[\p{L}][\p{L}\s'.-]*$/u;
 
 export function normalizePhone(value) {
-  return String(value ?? "").replace(/[\s-]/g, "");
+  return String(value ?? "")
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)) // Arabic keyboards
+    .replace(/[\s-]/g, "");
 }
 
 export function validatePhone(value) {
@@ -22,15 +24,32 @@ export function validatePhone(value) {
   return null;
 }
 
+export function validateName(value) {
+  const name = String(value ?? "").trim();
+  if (!name) return "Enter your name so barbers can call you.";
+  if (name.length < 2) return "Name must be at least 2 characters.";
+  if (name.length > 40) return "Name must be 40 characters or fewer.";
+  if (!NAME_PATTERN.test(name)) return "Use letters only (Arabic or English).";
+  return null;
+}
+
+// Joining without an account: a name to call out and a number.
+export function validateGuest(values) {
+  const errors = {};
+  const name = validateName(values.name);
+  if (name) errors.name = name;
+  const phone = validatePhone(values.phone);
+  if (phone) errors.phone = phone;
+  return errors;
+}
+
 export function validateRegister(values) {
   const errors = {};
   const name = String(values.name ?? "").trim();
   const password = String(values.password ?? "");
 
-  if (!name) errors.name = "Enter your name so barbers can call you.";
-  else if (name.length < 2) errors.name = "Name must be at least 2 characters.";
-  else if (name.length > 40) errors.name = "Name must be 40 characters or fewer.";
-  else if (!NAME_PATTERN.test(name)) errors.name = "Use letters only (Arabic or English).";
+  const nameError = validateName(name);
+  if (nameError) errors.name = nameError;
 
   const phoneError = validatePhone(values.phone);
   if (phoneError) errors.phone = phoneError;

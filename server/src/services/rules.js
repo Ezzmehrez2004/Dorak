@@ -47,14 +47,34 @@ export async function recordEvent(client, { entryId, barberId, actor, actorUserI
 }
 
 /*
+ * Clears tickets left open after closing time, so tomorrow starts empty:
+ * someone "in the chair" for hours was served, someone waiting since
+ * yesterday went home (no strike, it's nobody's fault).
+ */
+async function closeLeftovers(client, barberId, now) {
+  const { rows } = await client.query(
+    `SELECT id, status FROM queue_entries
+      WHERE barber_id = $1
+        AND ((status = 'in_chair' AND started_at < $2) OR (status = 'waiting' AND joined_at < $3))`,
+    [barberId, new Date(now - RULES.chairLeftoverHours * 60 * MIN), new Date(now - RULES.waitingLeftoverHours * 60 * MIN)],
+  );
+  for (const row of rows) {
+    const served = row.status === "in_chair";
+    await client.query("UPDATE queue_entries SET status = $2, finished_at = $3 WHERE id = $1", [row.id, served ? "served" : "cancelled", new Date(now)]);
+    await recordEvent(client, { entryId: row.id, barberId, actor: "system", action: served ? "served" : "left", details: { reason: "day_end" }, at: now });
+  }
+  return rows.length;
+}
+
+/*
  * Applies rules 1 to 3 to one barber's queue. The caller must already hold
  * the barber lock (lockBarber) inside a transaction. Returns the number of
  * tickets changed. Pure decisions use the same ordering as the frontend.
  */
 export async function applyConfirmationRules(client, barberId, now) {
+  let changes = await closeLeftovers(client, barberId, now);
   const byBarber = await activeEntriesByBarber(client, [barberId]);
   const entries = byBarber.get(barberId) || [];
-  let changes = 0;
 
   // A move-back reorders the queue, so re-check from the top. The guard
   // stops a loop even if data were inconsistent.
@@ -150,13 +170,15 @@ export async function sweep(barberIds = null, now = Date.now()) {
 }
 
 // Rule 4: no-shows in the last strikeWindowDays for this account.
-export async function strikeStatus(db, userId, now) {
+// Guests have no account, so their strikes follow the number they typed.
+export async function strikeStatus(db, user, now) {
   const since = new Date(now - RULES.strikeWindowDays * DAY);
   const { rows } = await db.query(
     `SELECT finished_at FROM queue_entries
-      WHERE user_id = $1 AND status = 'no_show' AND finished_at >= $2
+      WHERE (user_id = $1 OR ($3 AND phone = $4 AND user_id IN (SELECT id FROM users WHERE NOT verified)))
+        AND status = 'no_show' AND finished_at >= $2
       ORDER BY finished_at DESC`,
-    [userId, since],
+    [user.id, since, user.verified === false, user.phone],
   );
   const latest = rows[0] ? new Date(rows[0].finished_at).getTime() : null;
   const blockedUntil = rows.length >= RULES.strikeLimit ? latest + RULES.blockDays * DAY : null;

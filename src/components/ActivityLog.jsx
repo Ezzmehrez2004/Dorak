@@ -1,41 +1,33 @@
-const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+import { useLang } from "../i18n/LangContext.jsx";
 
-const ACTOR_LABEL = { customer: "Customer", owner: "Shop", system: "Automatic rule" };
+function eventText(e, t) {
+  switch (e.action) {
+    case "joined": return t({ barber: "evJoinedShop", qr: "evJoinedQr" }[e.details.source] || "evJoined");
+    case "confirm_requested": return t("evAsked");
+    case "confirmed": return t("evConfirmed");
+    case "moved_back": return t("evMoved");
+    case "auto_no_show": return t("evAutoNoShow");
+    case "left": return t(e.details.reason === "day_end" ? "evDayEnd" : "evLeft");
+    case "seated": return t("evSeated");
+    case "served": return t(e.details.reason === "day_end" ? "evDayEnd" : "evServed");
+    default: return t("evNoShow");
+  }
+}
 
-/*
- * The audit trail recorded by the server for queue changes: who did what
- * and when. Automatic rule changes are labeled so nobody wonders why a
- * ticket moved. Used on a customer's ticket and on the owner dashboard.
- */
-export default function ActivityLog({ events, title, headingId, showNames = false, emptyText = "Nothing yet." }) {
+// What happened to a queue or a ticket, newest first as the server sends it.
+export default function ActivityLog({ events, showNames = false }) {
+  const { t, date } = useLang();
+  if (!events.length) return <p className="dk-muted">{t("activityNone")}</p>;
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="h6 text-uppercase text-secondary mb-2">
-        {title}
-      </h2>
-      {events.length === 0 ? (
-        <p className="small text-secondary mb-0">{emptyText}</p>
-      ) : (
-        <ol className="list-unstyled small mb-0 dk-activity">
-          {events.map((e) => (
-            <li key={e.id} className="d-flex gap-2 py-1">
-              <time className="text-secondary flex-shrink-0" dateTime={new Date(e.at).toISOString()}>
-                {timeFormat.format(new Date(e.at))}
-              </time>
-              <span>
-                <span className={`badge me-1 ${e.actor === "system" ? "text-bg-warning" : "text-bg-light border"}`}>{ACTOR_LABEL[e.actor]}</span>
-                {showNames && e.customerName && (
-                  <strong>
-                    {e.customerName}
-                    {e.barberName ? ` (${e.barberName})` : ""}:{" "}
-                  </strong>
-                )}
-                {e.text}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <ol className="dk-log">
+      {events.map((e) => (
+        <li key={e.id}>
+          <time dateTime={new Date(e.at).toISOString()}>{date(e.at, { hour: "numeric", minute: "2-digit" })}</time>
+          <span>
+            {showNames && <strong><bdi>{e.customerName || t("walkInCustomer")}</bdi></strong>} {eventText(e, t)}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

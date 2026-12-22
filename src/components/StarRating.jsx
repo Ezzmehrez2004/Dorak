@@ -1,24 +1,14 @@
-// Read-only star rating. Screen readers hear "Rated 4.5 out of 5".
+import { useLang } from "../i18n/LangContext.jsx";
+
+// Read-only rating: one star and the number.
 export default function StarRating({ value, count }) {
-  if (value === null || value === undefined) {
-    return <span className="text-secondary small">No reviews yet</span>;
-  }
-  const full = Math.round(value);
+  const { t, num } = useLang();
+  if (value === null || value === undefined) return <span className="dk-muted">{t("noReviews")}</span>;
   return (
     <span className="dk-stars">
-      <span aria-hidden="true">
-        {"★".repeat(full)}
-        <span className="dk-stars__empty">{"★".repeat(5 - full)}</span>
-      </span>
-      <span className="visually-hidden">Rated {value} out of 5</span>
-      <span className="dk-stars__value" aria-hidden="true">
-        {value.toFixed(1)}
-      </span>
-      {count !== undefined && (
-        <span className="text-secondary small">
-          ({count} {count === 1 ? "review" : "reviews"})
-        </span>
-      )}
+      <span aria-hidden="true">★ {num(value)}</span>
+      <span className="visually-hidden">{t("ratedSr", { value })}</span>
+      {count !== undefined && <span className="dk-muted"> ({t("reviewsCount", { n: count })})</span>}
     </span>
   );
 }
