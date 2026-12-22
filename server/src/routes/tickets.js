@@ -7,7 +7,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { config } from "../config.js";
-import { RULES } from "../../../shared/rules.js";
+import { FEATURES, RULES } from "../../../shared/rules.js";
 import { priorityFee, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
 import { normalizePhone, validateGuest, validateJoin } from "../../../shared/validation.js";
 import { pool, withTransaction } from "../db.js";
@@ -15,6 +15,7 @@ import { ApiError, assertValid, requireId } from "../errors.js";
 import { requireRole, startSession } from "../middleware/auth.js";
 import { barberQueue } from "../services/queueData.js";
 import { applyConfirmationRules, lockBarber, recordEvent, strikeStatus, sweep } from "../services/rules.js";
+import { notifyLine } from "../services/push.js";
 import { ticketView } from "../services/views.js";
 
 const router = Router();
@@ -81,6 +82,7 @@ router.post("/queue/join", customerOrGuest, guestLimiter, async (req, res, next)
     const now = Date.now();
     // Scanned the code on the wall: they're already here, so never ask "on your way?"
     const atShop = req.body.atShop === true;
+    if (req.body.type === "priority" && !FEATURES.priority) throw new ApiError(400, "Priority isn't available right now.");
 
     const ticket = await withTransaction(async (client) => {
       // Everything below runs while holding this barber's lock, so the
@@ -106,8 +108,8 @@ router.post("/queue/join", customerOrGuest, guestLimiter, async (req, res, next)
       if (strikes.blocked && req.body.type !== "priority") {
         throw new ApiError(
           403,
-          `After ${strikes.strikes} no-shows, walk-in joining is paused until ${dateFormat.format(new Date(strikes.blockedUntil))}. You can still join as priority.`,
-          { type: "Walk-in is paused on your account. Choose priority." },
+          `After ${strikes.strikes} no-shows, walk-in joining is paused until ${dateFormat.format(new Date(strikes.blockedUntil))}.${FEATURES.priority ? " You can still join as priority." : ""}`,
+          FEATURES.priority ? { type: "Walk-in is paused on your account. Choose priority." } : null,
         );
       }
 
@@ -166,6 +168,7 @@ function ticketAction({ action, check, update }) {
         await recordEvent(client, { entryId: ticket.id, barberId: ticket.barber_id, actor: "customer", actorUserId: req.user.id, action, at: now });
         return ticketView(client, ticket.id, now);
       });
+      if (action === "left") await notifyLine(found.barber_id); // everyone behind moved up
       res.json(result);
     } catch (err) {
       next(err);

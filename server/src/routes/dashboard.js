@@ -8,6 +8,7 @@ import { pool, withTransaction } from "../db.js";
 import { ApiError, requireId } from "../errors.js";
 import { requireRole } from "../middleware/auth.js";
 import { barberQueue } from "../services/queueData.js";
+import { notifyLine } from "../services/push.js";
 import { applyConfirmationRules, lockBarber, recordEvent, sweep } from "../services/rules.js";
 import { barberSummaries, confirmState, eventView, publicQueueEntry } from "../services/views.js";
 import { chairOverdue, maskName } from "../../../shared/queue.js";
@@ -119,8 +120,10 @@ router.post("/queue/update", owner, async (req, res, next) => {
         await client.query("UPDATE queue_entries SET status = $2, finished_at = $3 WHERE id = $1", [id, req.body.status, new Date(now)]);
       }
       await recordEvent(client, { entryId: id, barberId, actor: "owner", actorUserId: req.user.id, action, at: now });
+      await applyConfirmationRules(client, barberId, now); // everyone behind moved up
       return { id, status: req.body.status, customerName: maskName(entry.customer_name) };
     });
+    await notifyLine(found.rows[0].barber_id);
     res.json(result);
   } catch (err) {
     next(err);
@@ -168,6 +171,7 @@ router.post("/queue/next", owner, async (req, res, next) => {
       await applyConfirmationRules(client, barber.id, now); // everyone moved up: ask the new second in line
       return { finishedId: current?.id ?? null, seatedId: upNext?.id ?? null };
     });
+    await notifyLine(Number(req.body.barberId));
     res.json(result);
   } catch (err) {
     next(err);

@@ -26,6 +26,7 @@
 import { RULES } from "../../../shared/rules.js";
 import { log } from "../logger.js";
 import { pool, withTransaction } from "../db.js";
+import { notifyLine } from "./push.js";
 import { activeEntriesByBarber } from "./queueData.js";
 import { orderQueue } from "../../../shared/queue.js";
 
@@ -178,10 +179,12 @@ export async function sweep(barberIds = null, now = Date.now()) {
   const ids = due.map((r) => r.id);
   let total = 0;
   for (const barberId of ids.sort((a, b) => a - b)) {
-    total += await withTransaction(async (client) => {
+    const changes = await withTransaction(async (client) => {
       if (!(await lockBarber(client, barberId))) return 0;
       return applyConfirmationRules(client, barberId, now);
     });
+    if (changes) await notifyLine(barberId);
+    total += changes;
   }
   if (total) log.info("fair-queue rules applied", { changes: total });
   return total;

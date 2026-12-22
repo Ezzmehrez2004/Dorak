@@ -13,10 +13,11 @@ import { pool } from "./db.js";
 import { ApiError } from "./errors.js";
 import { loadUser } from "./middleware/auth.js";
 import { errorHandler, notFound, requestLogger, requireJson } from "./middleware/http.js";
-import authRoutes, { meRoute } from "./routes/auth.js";
+import authRoutes, { manifestRoute, meRoute } from "./routes/auth.js";
 import browseRoutes from "./routes/browse.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import demoRoutes from "./routes/demo.js";
+import pushRoutes from "./routes/push.js";
 import reviewRoutes from "./routes/reviews.js";
 import ticketRoutes from "./routes/tickets.js";
 
@@ -64,7 +65,9 @@ export function createApp() {
   app.use(loadUser);
   app.use("/api/auth", authRoutes);
   app.get("/api/me", ...meRoute);
+  app.get("/api/manifest", manifestRoute);
   app.use("/api", browseRoutes);
+  app.use("/api/push", pushRoutes);
   app.use("/api/reviews", reviewRoutes);
   app.use("/api", ticketRoutes);
   app.use("/api", dashboardRoutes);

@@ -15,4 +15,4 @@ export const OWNER_POLL_MS = 10000;
 export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 // Rule numbers are shared with the server so both always agree.
-export { RULES, VERIFY } from "../shared/rules.js";
+export { FEATURES, RULES, VERIFY } from "../shared/rules.js";

@@ -11,6 +11,7 @@ import JoinQueuePage from "./pages/JoinQueuePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MyTurnPage from "./pages/MyTurnPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import OpenPage from "./pages/OpenPage.jsx";
 import QrPage from "./pages/QrPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -49,6 +50,8 @@ export default function App() {
           {/* Shop owners */}
           <Route path="/dashboard" element={<RequireAuth role="owner"><DashboardPage /></RequireAuth>} />
           <Route path="/dashboard/qr" element={<RequireAuth role="owner"><QrPage /></RequireAuth>} />
+          {/* Where a guest's iPhone home screen icon opens */}
+          <Route path="/open" element={<OpenPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { del, get, post } from "../api/api.js";
+import AlertCard from "../components/AlertCard.jsx";
 import ReviewForm from "../components/ReviewForm.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
 import TicketCard from "../components/TicketCard.jsx";
@@ -90,6 +91,7 @@ function LiveTicket({ ticketId }) {
       {waiting && ticket.confirm?.state === "confirmed" && ticket.source !== "qr" && <p className="dk-under">{t("confirmed")}</p>}
       {waiting && !asked && ticket.movedBack > 0 && <Note kind="warn">{t("movedBack")}</Note>}
       {waiting && ticket.stale && <Note kind="warn">{t("staleWarning")}</Note>}
+      {waiting && <AlertCard />}
       {waiting && (
         <div className="dk-split dk-under">
           <span className="dk-muted">{t("keepOpen")}</span>

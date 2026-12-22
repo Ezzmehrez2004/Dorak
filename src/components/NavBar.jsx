@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { homeFor, useAuth } from "../context/AuthContext.jsx";
 import { LangSwitch, useLang } from "../i18n/LangContext.jsx";
+import { turnOffAlerts } from "../push.js";
 import Logo from "./Logo.jsx";
 
 const LINKS = {
@@ -27,6 +28,7 @@ export function useLogout() {
     setBusy(true);
     try {
       const wasOwner = user?.role === "owner";
+      await turnOffAlerts(); // the next person on this phone shouldn't get them
       await logout();
       navigate(wasOwner ? "/login" : "/", { replace: true });
     } catch {

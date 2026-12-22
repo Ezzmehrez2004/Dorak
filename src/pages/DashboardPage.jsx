@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { get, post } from "../api/api.js";
 import ActivityLog from "../components/ActivityLog.jsx";
 import FormField from "../components/FormField.jsx";
+import InstallCard from "../components/InstallCard.jsx";
 import Line from "../components/Line.jsx";
 import { ErrorState, LoadingState, Note } from "../components/States.jsx";
 import { OWNER_POLL_MS } from "../config.js";
@@ -174,6 +175,8 @@ export default function DashboardPage() {
           <p className="dk-muted">{t("ownerNoWaiting")} <Link to="/dashboard/qr">{t("qrTitle")}</Link></p>
         )}
       </section>
+
+      <InstallCard />
 
       <details className="dk-more">
         <summary>{t("activity")}</summary>

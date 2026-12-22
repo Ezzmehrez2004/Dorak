@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { get } from "../api/api.js";
 import { useLogout } from "../components/NavBar.jsx";
 import { ErrorState, LoadingState, Note } from "../components/States.jsx";
+import InstallCard from "../components/InstallCard.jsx";
+import { FEATURES } from "../config.js";
 import { useApi } from "../hooks/useApi.js";
 import { LangSwitch, useLang } from "../i18n/LangContext.jsx";
 
@@ -31,7 +33,7 @@ export default function AccountPage() {
       <section>
         <h2 className="dk-h2">{t("standing")}</h2>
         {strikes.blocked ? (
-          <Note kind="bad">{t("standingBlocked", { date: date(strikes.blockedUntil, { day: "numeric", month: "long" }) })} {t("blockedPriority")}</Note>
+          <Note kind="bad">{t("standingBlocked", { date: date(strikes.blockedUntil, { day: "numeric", month: "long" }) })} {FEATURES.priority && t("blockedPriority")}</Note>
         ) : strikes.strikes ? (
           <Note kind="warn">{t("standingWarn", { n: strikes.strikes, limit: strikes.limit, days: strikes.windowDays })}</Note>
         ) : (
@@ -62,6 +64,7 @@ export default function AccountPage() {
         <h2 className="dk-h2">{t("language")}</h2>
         <LangSwitch className="dk-lang--big" />
       </section>
+      <InstallCard />
       <button type="button" className="btn btn-outline-primary mt-4" onClick={run} disabled={busy}>{t("logout")}</button>
     </div>
   );

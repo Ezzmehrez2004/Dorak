@@ -26,6 +26,26 @@ export function startSession(res, user) {
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions(), maxAge: config.sessionHours * 3600 * 1000 });
 }
 
+/*
+ * On iPhone, a site added to the home screen starts logged out, which would
+ * lose a guest's turn. So the icon opens /open?t=<this>, which signs the same
+ * guest in there. Guests only, and only for a day; it can't open an account.
+ */
+export function handoffToken(user) {
+  return jwt.sign({ sub: String(user.id), use: "handoff" }, config.jwtSecret, { algorithm: "HS256", expiresIn: "1d" });
+}
+export async function guestFromHandoff(token) {
+  let payload;
+  try {
+    payload = jwt.verify(String(token ?? ""), config.jwtSecret, { algorithms: ["HS256"] });
+  } catch {
+    return null;
+  }
+  if (payload.use !== "handoff") return null;
+  const { rows } = await pool.query("SELECT id, role, name, phone, shop_id, verified FROM users WHERE id = $1 AND role = 'customer' AND NOT verified", [Number(payload.sub)]);
+  return rows[0] || null;
+}
+
 export function endSession(res) {
   res.clearCookie(SESSION_COOKIE, cookieOptions());
 }
@@ -42,6 +62,8 @@ export async function loadUser(req, res, next) {
     endSession(res);
     return next();
   }
+  // A handoff link opens a session once; it is not a session itself.
+  if (payload.use) return next();
   try {
     const { rows } = await pool.query(
       `SELECT u.id, u.role, u.name, u.phone, u.shop_id, u.verified,

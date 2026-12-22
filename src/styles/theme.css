@@ -335,3 +335,16 @@ input[dir="ltr"].form-control { text-align: start; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- alerts and installing ---------- */
+.dk-alert { background: #fff; border: 2px solid var(--tile); border-radius: 1rem; padding: 1.1rem 1.25rem; margin-top: 1rem; }
+.dk-alert p { margin: 0.6rem 0 0; }
+.dk-alert .btn { width: 100%; }
+.dk-alert--on { border-color: var(--line); }
+.dk-alert--on p { margin: 0; }
+.dk-steps { margin: 0.5rem 0 0; padding-inline-start: 1.4rem; }
+.dk-steps li { padding-block: 0.15rem; }
+.dk-steps li::marker { font-weight: 800; color: var(--tile); }
+.dk-share { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-inline-start: 0.35rem; }
+.dk-install { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 2.25rem; padding-block: 1.1rem; border-block: 1px solid var(--line); }
+.dk-install p { margin: 0; }

@@ -3,6 +3,15 @@
  * and the Express server (to enforce them). Change them here only.
  */
 
+/*
+ * ARCHIVED, not deleted: paying to go ahead of the line. Set `priority` to
+ * true to bring it back everywhere (join page, prices, server). Its tests
+ * still run with it on, so it keeps working while it is hidden.
+ */
+export const FEATURES = {
+  priority: false,
+};
+
 // Anti no-show rules (business assumptions, tune after testing with shops).
 export const RULES = {
   confirmWhenPeopleAhead: 1, // ask "on my way?" once 1 or fewer people are ahead (2nd in line)

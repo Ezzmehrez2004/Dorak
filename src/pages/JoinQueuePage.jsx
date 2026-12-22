@@ -4,7 +4,7 @@ import { get, post } from "../api/api.js";
 import FormField from "../components/FormField.jsx";
 import Line from "../components/Line.jsx";
 import { LoadingState, Note } from "../components/States.jsx";
-import { POLL_MS, RULES } from "../config.js";
+import { FEATURES, POLL_MS, RULES } from "../config.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { useLang } from "../i18n/LangContext.jsx";
@@ -36,7 +36,8 @@ export default function JoinQueuePage() {
   const top = useRef(null);
 
   const blocked = me.data?.strikes?.blocked ?? false;
-  const priorityFull = barber?.priorityFull ?? false;
+  // While priority is archived it counts as unavailable, so only the regular line is offered.
+  const priorityFull = !FEATURES.priority || (barber?.priorityFull ?? false);
   // The first service is the usual one: start with it chosen.
   useEffect(() => {
     if (barber?.services.length) setValues((v) => (v.serviceId ? v : { ...v, serviceId: String(barber.services[0].id) }));
@@ -108,7 +109,7 @@ export default function JoinQueuePage() {
         {blocked && (
           <Note kind="warn">
             {t("blocked", { n: me.data.strikes.strikes, date: date(me.data.strikes.blockedUntil, { day: "numeric", month: "long" }) })}{" "}
-            {priorityFull ? t("priorityFull") : t("blockedPriority")}
+            {FEATURES.priority && (priorityFull ? t("priorityFull") : t("blockedPriority"))}
           </Note>
         )}
       </div>
@@ -129,7 +130,7 @@ export default function JoinQueuePage() {
           </div>
         </fieldset>
 
-        <fieldset>
+        {FEATURES.priority && <fieldset>
           <legend className="dk-h3">{t("howWait")}</legend>
           <div className="dk-picks dk-picks--two">
             <div>
@@ -157,7 +158,7 @@ export default function JoinQueuePage() {
               {shown("acceptFee") && <div className="invalid-feedback d-block">{msg(shown("acceptFee"))}</div>}
             </div>
           )}
-        </fieldset>
+        </fieldset>}
 
         {guest ? (
           <div className="dk-two">

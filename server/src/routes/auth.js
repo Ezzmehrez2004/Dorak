@@ -7,12 +7,13 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
+import { manifest } from "../../../shared/manifest.js";
 import { VERIFY } from "../../../shared/rules.js";
 import { normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
 import { config } from "../config.js";
 import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
-import { endSession, publicUser, requireUser, startSession } from "../middleware/auth.js";
+import { endSession, guestFromHandoff, handoffToken, publicUser, requireUser, startSession } from "../middleware/auth.js";
 import { strikeStatus, sweep } from "../services/rules.js";
 import { ticketView } from "../services/views.js";
 
@@ -187,6 +188,31 @@ router.post("/logout", (req, res) => {
   endSession(res);
   res.json({ ok: true });
 });
+
+// GET /api/auth/handoff: a guest's token for the home screen icon (null for accounts, which just log in).
+router.get("/handoff", requireUser, (req, res) => {
+  res.json({ token: req.user.verified === false ? handoffToken(req.user) : null });
+});
+
+// POST /api/auth/handoff  { token }
+router.post("/handoff", loginLimiter, async (req, res, next) => {
+  try {
+    const guest = await guestFromHandoff(req.body.token);
+    if (!guest) throw new ApiError(410, "This link has expired.");
+    startSession(res, guest);
+    res.json(publicUser(guest));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/manifest?t= : the site's install details, opening on this guest's turn.
+export function manifestRoute(req, res) {
+  const token = /^[\w.-]{20,600}$/.test(req.query.t ?? "") ? req.query.t : null;
+  res.set("Cache-Control", "no-store").type("application/manifest+json").send(
+    JSON.stringify({ ...manifest, start_url: token ? `/open?t=${token}` : "/" }),
+  );
+}
 
 // GET /api/me: the account, plus strikes and tickets for customers.
 export async function me(req, res, next) {

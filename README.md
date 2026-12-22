@@ -30,6 +30,9 @@ The course version is in the history. The site is now being tried as a real prod
 - **Shop QR code** (`/dashboard/qr`): a poster to print. It opens `/s/:shopId`, where people in the shop take a turn.
 - Waits are marked as unreliable when the barber hasn't updated the line, and lines left open overnight are cleared.
 - Who is in line is no longer shown to other customers.
+- **Turn notifications**, free, through the browser (`server/src/services/push.js`, `public/sw.js`). The signing keys are created once and kept in the database. iPhone needs the site on the home screen first.
+- **Installable:** the site can be added to a phone's home screen and opens like an app.
+- **Priority is archived, not deleted.** It is hidden and the server refuses it. To bring it back, set `FEATURES.priority` to `true` in `shared/rules.js`. Its tests still run.
 - New look and logo. The migrations `20261222120000` and `20261222120100` run by themselves on deploy.
 
 Some descriptions below are from the course version.

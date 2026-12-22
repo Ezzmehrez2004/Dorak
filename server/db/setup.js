@@ -8,7 +8,7 @@
 import { pool } from "../src/db.js";
 import { migrate } from "./migrate.js";
 
-const TABLES = "queue_events, reviews, queue_entries, services, barbers, phone_verifications, users, shops, schema_migrations";
+const TABLES = "app_settings, push_subscriptions, queue_events, reviews, queue_entries, services, barbers, phone_verifications, users, shops, schema_migrations";
 
 export async function setupDatabase() {
   await pool.query(`DROP TABLE IF EXISTS ${TABLES} CASCADE`);

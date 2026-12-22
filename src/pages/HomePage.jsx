@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { get } from "../api/api.js";
 import BarberRow from "../components/BarberRow.jsx";
+import InstallCard from "../components/InstallCard.jsx";
 import { Chair } from "../components/Line.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
 import { POLL_MS } from "../config.js";
@@ -103,6 +104,7 @@ export default function HomePage() {
               </button>
             </EmptyState>
           ))}
+        {barbers && <InstallCard />}
       </div>
     </>
   );
