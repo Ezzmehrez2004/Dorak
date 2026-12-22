@@ -19,9 +19,9 @@
  * Every change is written to queue_events with actor "system" and the
  * reason, so owners and graders can see why a ticket changed.
  *
- * Concurrency: all changes to one barber's queue happen while holding
- * that barber's row lock (SELECT ... FOR UPDATE), so two requests can't
- * read the same queue and both act on it.
+ * Concurrency: every change happens inside withTransaction (db.js), which
+ * runs one at a time, so two requests can't read the same queue and both act
+ * on it.
  */
 import { FEATURES, RULES } from "../../../shared/rules.js";
 import { log } from "../logger.js";
@@ -33,9 +33,9 @@ import { orderQueue } from "../../../shared/queue.js";
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 
-// Serializes all queue changes for one barber until the transaction ends.
+// The barber whose queue is about to change. Call it first in a transaction.
 export async function lockBarber(client, barberId) {
-  const { rows } = await client.query("SELECT id, shop_id, name, active, break_started_at, break_until FROM barbers WHERE id = $1 FOR UPDATE", [barberId]);
+  const { rows } = await client.query("SELECT id, shop_id, name, active, break_started_at, break_until FROM barbers WHERE id = $1", [barberId]);
   return rows[0] || null;
 }
 
@@ -45,8 +45,8 @@ export async function lockBarber(client, barberId) {
  */
 export async function endBreak(client, barberId, now) {
   await client.query(
-    `UPDATE queue_entries e
-        SET paused_ms = e.paused_ms + GREATEST(0, EXTRACT(EPOCH FROM ($2::timestamptz - GREATEST(e.started_at, b.break_started_at))) * 1000)::int
+    `UPDATE queue_entries AS e
+        SET paused_ms = e.paused_ms + MAX(0, $2 - MAX(e.started_at, b.break_started_at))
        FROM barbers b
       WHERE b.id = $1 AND e.barber_id = b.id AND e.status = 'in_chair' AND b.break_started_at IS NOT NULL`,
     [barberId, new Date(now)],
@@ -71,7 +71,7 @@ export async function recordEvent(client, { entryId, barberId, actor, actorUserI
 async function closeLeftovers(client, barberId, now) {
   const { rows } = await client.query(
     `SELECT id, status FROM queue_entries
-      WHERE barber_id = $1
+      WHERE barber_id = $1 AND status IN ('waiting', 'in_chair')
         AND ((status = 'in_chair' AND started_at < $2) OR (status = 'waiting' AND joined_at < $3))`,
     [barberId, new Date(now - RULES.chairLeftoverHours * 60 * MIN), new Date(now - RULES.waitingLeftoverHours * 60 * MIN)],
   );
@@ -182,12 +182,12 @@ export async function sweep(barberIds = null, now = Date.now()) {
                       PARTITION BY barber_id
                       ORDER BY (status = 'in_chair') DESC, (type = 'priority') DESC, joined_at) - 1 AS ahead
                FROM queue_entries
-              WHERE status IN ('waiting', 'in_chair') AND ($1::int[] IS NULL OR barber_id = ANY($1::int[]))) q
+              WHERE status IN ('waiting', 'in_chair') AND ($1 IS NULL OR barber_id IN (SELECT value FROM json_each($1)))) q
       WHERE (status = 'in_chair' AND started_at < $2)
          OR (status = 'waiting' AND joined_at < $3)
          OR (status = 'waiting' AND confirmed_at IS NULL AND ahead <= $4
              AND (confirm_requested_at IS NULL OR ($6 AND confirm_requested_at < $5)))
-     UNION SELECT id FROM barbers WHERE break_started_at < $2 AND ($1::int[] IS NULL OR id = ANY($1::int[]))`,
+     UNION SELECT id FROM barbers WHERE break_started_at < $2 AND ($1 IS NULL OR id IN (SELECT value FROM json_each($1)))`,
     [
       barberIds,
       new Date(now - RULES.chairLeftoverHours * 60 * MIN),

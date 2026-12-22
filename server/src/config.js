@@ -3,8 +3,6 @@
  * The server refuses to start if a required secret is missing or weak,
  * instead of silently falling back to an unsafe default.
  */
-import "dotenv/config";
-
 const env = process.env;
 const NODE_ENV = env.NODE_ENV || "development";
 const isProduction = NODE_ENV === "production";
@@ -28,13 +26,15 @@ if (!["lax", "strict", "none"].includes(sameSite)) throw new Error('COOKIE_SAMES
 const demoResetToken = env.DEMO_RESET_TOKEN || null;
 if (demoResetToken && demoResetToken.length < 32) throw new Error("DEMO_RESET_TOKEN must be at least 32 characters, or unset.");
 
+const adminToken = env.ADMIN_TOKEN || null;
+if (adminToken && adminToken.length < 32) throw new Error("ADMIN_TOKEN must be at least 32 characters, or unset.");
+
 export const config = {
   env: NODE_ENV,
   isProduction,
   isTest,
   port: Number(env.PORT) || 4000,
-  databaseUrl: required(isTest ? "TEST_DATABASE_URL" : "DATABASE_URL"),
-  databaseSsl: env.DATABASE_SSL === "true",
+  databaseFile: env.DATABASE_FILE || "dorak.db", // only when not on Cloudflare
   jwtSecret,
   sessionHours: Number(env.SESSION_HOURS) || 24 * 365, // the shop's phone stays in, and guests are remembered between haircuts
   // Browser origins allowed to call the API with cookies (comma-separated).
@@ -58,6 +58,8 @@ export const config = {
   logLevel: env.LOG_LEVEL || (isTest ? "silent" : "info"),
   // Demo sites only: enables POST /api/demo/reset (see routes/demo.js).
   demoResetToken,
+  // Enables copying the whole database out and in (see routes/admin.js).
+  adminToken,
   // Folder of the built website to serve from this server (e.g. ../dist), or null.
   staticDir: env.STATIC_DIR || null,
 };

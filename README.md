@@ -20,6 +20,8 @@ We worked on the project together on Ezz's laptop, so the code was uploaded to G
 
 > **What is real and what is not.** Accounts, passwords (bcrypt), sessions, queues, rules and reviews are real and stored in PostgreSQL. Shops, barbers and demo accounts are sample data loaded by `npm run db:seed`. **No SMS gateway is connected:** with `SMS_MODE=demo` the server returns the 6-digit sign-up code and the page shows it in a box labeled "Demo server". **No payments are taken:** the priority fee is calculated and shown only.
 
+> **This is the `cloudflare` branch.** Hosting and database moved from Vercel + PostgreSQL to Cloudflare + SQLite: read [docs/cloudflare.md](docs/cloudflare.md) first. The sections on installing, the database and deployment below describe the old version on `main`.
+
 ## What changed after the course (December 2026)
 
 The course version is in the history. The site is now being tried as a real product:

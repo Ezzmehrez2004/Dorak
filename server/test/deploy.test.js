@@ -1,12 +1,12 @@
 /*
- * Checks for the hosted setup: the demo reset route, the generated
- * demo-data migration, and the Netlify Function wrapper around Express.
+ * Checks for running the site: the demo reset, creating the tables, and
+ * copying the database out and in.
  */
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { after, beforeEach, describe, test } from "node:test";
 import request from "supertest";
-import { buildSeedSql, SEED_FILE } from "../db/export-seed-sql.js";
+import { migrate } from "../db/schema.js";
+import { withTransaction } from "../src/db.js";
 import { app, CUSTOMER, loginAs, pool, resetDb, serviceOf } from "./helpers.js";
 
 beforeEach(resetDb);
@@ -35,42 +35,55 @@ describe("demo reset", () => {
   });
 });
 
-describe("demo-data migration", () => {
-  test("the SQL file matches seed.js (run npm run db:export-seed if this fails)", async () => {
-    assert.equal(fs.readFileSync(SEED_FILE, "utf8"), await buildSeedSql());
+describe("tables", () => {
+  test("starting again changes nothing", async () => {
+    assert.deepEqual(await migrate(), []);
+    assert.equal((await pool.query("SELECT COUNT(*) AS n FROM shops")).rows[0].n, 3);
+  });
+  test("a step that fails leaves nothing half done, and the site keeps working", async () => {
+    await assert.rejects(withTransaction(async (client) => {
+      await client.query("UPDATE shops SET name = 'X'");
+      await client.query("INSERT INTO nowhere VALUES (1)");
+    }));
+    assert.equal((await pool.query("SELECT COUNT(*) AS n FROM shops WHERE name = 'X'")).rows[0].n, 0);
   });
 });
 
-describe("Netlify Function wrapper", () => {
-  test("serves the API from a web Request, keeping cookies and status codes", async () => {
-    process.env.DATABASE_URL ||= process.env.TEST_DATABASE_URL;
-    const { default: handler } = await import("../../netlify/functions/api.mjs");
-    const ctx = { ip: "41.33.1.1" };
-    const base = "https://dorak-barber.netlify.app";
-
-    const health = await handler(new Request(`${base}/.netlify/functions/api/health`), ctx);
-    assert.equal(health.status, 200);
-
-    const login = await handler(
-      new Request(`${base}/api/auth/login`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ phone: CUSTOMER, password: "demo1234" }),
-      }),
-      ctx,
-    );
-    assert.equal(login.status, 200);
-    const cookie = login.headers.getSetCookie()[0];
-    assert.match(cookie, /HttpOnly/);
-
-    const me = await handler(new Request(`${base}/api/me`, { headers: { cookie: cookie.split(";")[0] } }), ctx);
-    assert.equal((await me.json()).user.phone, CUSTOMER);
-
-    const unknown = await handler(new Request(`${base}/api/nope`), ctx);
-    assert.equal(unknown.status, 404);
-
-    // The rate limiter and logs see the visitor's IP, not the wrapper's.
-    const { app: wrapped } = await import("./helpers.js");
-    assert.equal(wrapped.get("trust proxy"), 0, "the test app itself trusts nothing");
+describe("backup and restore", () => {
+  const ADMIN = { "X-Admin-Token": process.env.ADMIN_TOKEN };
+  const readAll = async () => {
+    const out = {};
+    const { tables } = (await request(app).get("/api/admin/export").set(ADMIN)).body;
+    for (const table of tables) {
+      out[table] = [];
+      for (let after = 0; after !== null; ) {
+        const page = (await request(app).get(`/api/admin/export?table=${table}&after=${after}`).set(ADMIN)).body;
+        out[table].push(...page.rows);
+        after = page.after;
+      }
+    }
+    return out;
+  };
+  test("everything comes back as it was, photos and passwords included", async () => {
+    await pool.query("INSERT INTO barber_photos (barber_id, mime, data) VALUES (4, 'image/jpeg', $1)", [Buffer.from([255, 216, 255, 0, 7])]);
+    await pool.query("UPDATE shops SET days_off = $1 WHERE id = 2", [[1, 5]]);
+    const before = await readAll();
+    assert.ok(before.queue_entries.length > 10);
+    assert.equal((await request(app).post("/api/admin/import").set(ADMIN).send({ begin: true })).status, 200);
+    assert.deepEqual((await request(app).get("/api/shops")).body, []);
+    for (const [table, rows] of Object.entries(before)) assert.equal((await request(app).post("/api/admin/import").set(ADMIN).send({ table, rows })).body.added, rows.length, table);
+    assert.deepEqual(await readAll(), before);
+    assert.deepEqual([...(await request(app).get("/api/photos/1")).body], [255, 216, 255, 0, 7]);
+    const customer = await loginAs(CUSTOMER);
+    const { rows } = await pool.query("SELECT MAX(id) AS n FROM queue_entries");
+    const joined = await customer.post("/api/queue/join").send({ barberId: 4, serviceId: serviceOf(4), type: "walk_in" });
+    assert.equal(joined.body.id, rows[0].n + 1, "numbers carry on");
+  });
+  test("only with the token", async () => {
+    for (const token of ["", "nope", "x".repeat(40)]) {
+      assert.equal((await request(app).get("/api/admin/export?table=users").set("X-Admin-Token", token)).status, 403);
+      assert.equal((await request(app).post("/api/admin/import").set("X-Admin-Token", token).send({ begin: true })).status, 403);
+    }
+    assert.equal((await request(app).get("/api/admin/export?table=sqlite_master").set(ADMIN)).status, 400);
   });
 });

@@ -1,12 +1,11 @@
 // The owner's PIN-locked area: hours, barbers, services, photos, numbers, password.
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { validateHours } from "../../../shared/hours.js";
 import { validateNewPassword } from "../../../shared/validation.js";
-import { config } from "../config.js";
 import { pool, withTransaction } from "../db.js";
 import { ApiError, requireId } from "../errors.js";
 import { requireRole, startSession } from "../middleware/auth.js";
+import { limitTries } from "../middleware/limit.js";
 import { areaState, checkPassword, checkPin, closeArea, openArea, requireArea, setPassword, setPin } from "../services/owner.js";
 import { lockBarber } from "../services/rules.js";
 import { shopStats } from "../services/stats.js";
@@ -15,13 +14,7 @@ const router = Router();
 router.use(requireRole("owner"));
 export const MAX_PHOTOS = 6;
 
-const passwordLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: config.isTest ? 1000 : 10,
-  standardHeaders: "draft-7",
-  legacyHeaders: false,
-  handler: (req, res, next) => next(new ApiError(429, "Too many attempts. Wait a few minutes and try again.")),
-});
+const passwordLimiter = limitTries("shop-password", 10, 15);
 
 // Wraps a handler so thrown errors reach the error handler.
 const run = (fn) => async (req, res, next) => {
@@ -123,7 +116,6 @@ router.post("/barber", run(async (req) => {
       await client.query("UPDATE barbers SET name = $2, name_ar = $3, specialty = $4, specialty_ar = $5, years = $6 WHERE id = $1", [barber.id, ...values]);
       return { id: barber.id };
     }
-    await client.query("SELECT 1 FROM shops WHERE id = $1 FOR UPDATE", [req.user.shop_id]);
     const { rows: team } = await client.query("SELECT id FROM barbers WHERE shop_id = $1 AND active ORDER BY id", [req.user.shop_id]);
     if (team.length >= 20) throw new ApiError(409, "That's the most barbers a shop can have.");
     const { rows } = await client.query("INSERT INTO barbers (shop_id, name, name_ar, specialty, specialty_ar, years) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [req.user.shop_id, ...values]);
@@ -136,7 +128,6 @@ router.post("/barber", run(async (req) => {
 }));
 
 router.post("/barber/remove", run((req) => withTransaction(async (client) => {
-  await client.query("SELECT 1 FROM shops WHERE id = $1 FOR UPDATE", [req.user.shop_id]);
   const barber = await ownBarber(client, req, req.body.id);
   const busy = await client.query("SELECT 1 FROM queue_entries WHERE barber_id = $1 AND status IN ('waiting', 'in_chair')", [barber.id]);
   if (busy.rowCount) throw new ApiError(409, "This barber still has people in line. Finish them first.");
@@ -159,7 +150,7 @@ router.post("/service", run(async (req) => {
     const same = all.find((s) => s.name === n.en && s.id !== id);
     if (same?.active) throw new ApiError(409, "This barber already has a service with that name.", { nameAr: "This barber already has a service with that name." });
     // A removed one with the same name keeps its history under another name.
-    if (same) await client.query("UPDATE services SET name = LEFT(name, 40) || ' #' || id WHERE id = $1", [same.id]);
+    if (same) await client.query("UPDATE services SET name = SUBSTR(name, 1, 40) || ' #' || id WHERE id = $1", [same.id]);
     if (id) {
       await client.query("UPDATE services SET name = $2, name_ar = $3, duration = $4, price = $5 WHERE id = $1", [id, n.en, n.ar, duration, price]);
       return { id };
@@ -202,7 +193,7 @@ router.post("/photo", run(async (req) => {
 }));
 
 router.post("/photo/remove", run(async (req) => {
-  const { rowCount } = await pool.query("DELETE FROM barber_photos p USING barbers b WHERE p.id = $1 AND b.id = p.barber_id AND b.shop_id = $2", [requireId(req.body.id, "Photo id"), req.user.shop_id]);
+  const { rowCount } = await pool.query("DELETE FROM barber_photos WHERE id = $1 AND barber_id IN (SELECT id FROM barbers WHERE shop_id = $2)", [requireId(req.body.id, "Photo id"), req.user.shop_id]);
   if (!rowCount) throw new ApiError(404, "No such photo.");
 }));
 

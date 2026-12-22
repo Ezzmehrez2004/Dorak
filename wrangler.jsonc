@@ -1,0 +1,17 @@
+{
+  // Dorak on Cloudflare: `npm run deploy` builds the pages and sends everything.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dorak",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application", // every page address opens the app
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "DORAK", "class_name": "Dorak" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dorak"] }],
+  "vars": { "NODE_ENV": "production", "SMS_MODE": "demo", "LOG_LEVEL": "warn" },
+  "observability": { "enabled": true }
+}

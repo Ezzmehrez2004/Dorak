@@ -1,6 +1,6 @@
 // Public browsing for logged-in users: shops, barbers with live waits, one barber's profile.
 import { Router } from "express";
-import { pool } from "../db.js";
+import { pool, shared } from "../db.js";
 import { ApiError, requireId } from "../errors.js";
 import { sweep } from "../services/rules.js";
 import { barberSummaries, publicQueueEntry } from "../services/views.js";
@@ -32,10 +32,13 @@ router.get("/shops", async (req, res, next) => {
 router.get("/barbers", async (req, res, next) => {
   try {
     const shopId = req.query.shopId ? requireId(req.query.shopId, "Shop id") : null;
-    const now = Date.now();
-    await sweep(null, now);
-    const list = await barberSummaries(pool, { shopId }, now);
-    res.json(list.map((b) => b.summary));
+    res.json(
+      await shared(`barbers:${shopId}`, 20, async () => {
+        const now = Date.now();
+        await sweep(null, now);
+        return (await barberSummaries(pool, { shopId }, now)).map((b) => b.summary);
+      }),
+    );
   } catch (err) {
     next(err);
   }

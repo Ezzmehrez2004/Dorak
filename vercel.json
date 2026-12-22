@@ -1,22 +1,3 @@
 {
-  "regions": [
-    "fra1"
-  ],
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "netlify/database/migrations/**"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "/api"
-    },
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
-  ]
+  "git": { "deploymentEnabled": false }
 }

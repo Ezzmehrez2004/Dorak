@@ -34,8 +34,8 @@ router.delete("/:id", async (req, res, next) => {
   try {
     const id = requireId(req.params.id, "Review id");
     const { rowCount } = await pool.query(
-      `DELETE FROM reviews r USING queue_entries e
-        WHERE r.id = $1 AND e.id = r.queue_entry_id AND e.user_id = $2`,
+      `DELETE FROM reviews
+        WHERE id = $1 AND queue_entry_id IN (SELECT id FROM queue_entries WHERE user_id = $2)`,
       [id, req.user.id],
     );
     if (!rowCount) throw new ApiError(404, `No review #${id} on your account.`);

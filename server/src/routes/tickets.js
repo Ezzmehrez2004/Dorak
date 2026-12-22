@@ -5,8 +5,6 @@
  * ticket numbers can't be used to probe who is in which queue).
  */
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
-import { config } from "../config.js";
 import { FEATURES, RULES } from "../../../shared/rules.js";
 import { shopState } from "../../../shared/hours.js";
 import { priorityFee, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
@@ -14,6 +12,7 @@ import { normalizePhone, validateGuest, validateJoin } from "../../../shared/val
 import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
 import { requireRole, startSession } from "../middleware/auth.js";
+import { limitTries } from "../middleware/limit.js";
 import { barberQueue } from "../services/queueData.js";
 import { applyConfirmationRules, lockBarber, recordEvent, strikeStatus, sweep } from "../services/rules.js";
 import { notifyLine } from "../services/push.js";
@@ -24,10 +23,10 @@ const customer = requireRole("customer");
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Cairo" });
 
-async function ownTicket(db, user, ticketId, lock = false) {
+async function ownTicket(db, user, ticketId) {
   const id = requireId(ticketId, "Ticket number");
   const { rows } = await db.query(
-    `SELECT id, barber_id, status FROM queue_entries WHERE id = $1 AND user_id = $2 ${lock ? "FOR UPDATE" : ""}`,
+    `SELECT id, barber_id, status FROM queue_entries WHERE id = $1 AND user_id = $2`,
     [id, user.id],
   );
   if (!rows[0]) throw new ApiError(404, `No ticket #${id} on your account.`);
@@ -47,22 +46,13 @@ router.get("/ticket", customer, async (req, res, next) => {
 });
 
 // Guests only. Generous, because everyone in a shop may share its Wi-Fi.
-const guestLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: config.isTest ? 1000 : 60,
-  skip: (req) => !!req.user,
-  standardHeaders: "draft-7",
-  legacyHeaders: false,
-  handler: (req, res, next) => next(new ApiError(429, "Too many attempts. Wait a few minutes and try again.")),
-});
+const guestLimiter = limitTries("guest", 60, 60, { skip: (req) => !!req.user });
 
 const customerOrGuest = (req, res, next) => (req.user ? customer(req, res, next) : next());
 
 // A guest is a customer row without a password, known only to this device's cookie.
 async function createGuest(client, body) {
   const phone = normalizePhone(body.phone);
-  // Serialize joins with the same number, so two taps can't both get in.
-  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [phone]);
   const active = await client.query("SELECT 1 FROM queue_entries WHERE phone = $1 AND status IN ('waiting', 'in_chair')", [phone]);
   if (active.rowCount) {
     throw new ApiError(409, "This number already has a place in a queue.", { phone: "This number already has a place in a queue." });
@@ -166,7 +156,7 @@ function ticketAction({ action, check, update }) {
         await lockBarber(client, found.barber_id);
         // Bring the queue up to date first: the deadline may already have passed.
         await applyConfirmationRules(client, found.barber_id, now);
-        const ticket = await ownTicket(client, req.user, found.id, true);
+        const ticket = await ownTicket(client, req.user, found.id);
         if (ticket.status !== "waiting") throw new ApiError(409, check);
         await client.query(update, [ticket.id, new Date(now)]);
         await recordEvent(client, { entryId: ticket.id, barberId: ticket.barber_id, actor: "customer", actorUserId: req.user.id, action, at: now });

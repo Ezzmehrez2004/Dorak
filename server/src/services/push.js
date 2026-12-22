@@ -5,15 +5,17 @@
  * Nothing here may break the queue: a failed message is logged and
  * dropped, and the live page always shows the truth.
  */
-import webpush from "web-push";
 import { orderQueue } from "../../../shared/queue.js";
 import { FEATURES, RULES } from "../../../shared/rules.js";
 import { pool } from "../db.js";
 import { log } from "../logger.js";
 import { activeEntriesByBarber } from "./queueData.js";
 
+// Loaded only when notifications are on.
+const webPush = async () => (await import("web-push")).default;
+
 // Tests replace this to look at what would be sent.
-export const transport = { send: (sub, payload, options) => webpush.sendNotification(sub, payload, options) };
+export const transport = { send: async (sub, payload, options) => (await webPush()).sendNotification(sub, payload, options) };
 
 /*
  * The browser gives us the address to post to, so only the real push
@@ -33,7 +35,7 @@ export function isPushEndpoint(value) {
 let keysPromise = null;
 export function vapidKeys() {
   keysPromise ||= (async () => {
-    await pool.query("INSERT INTO app_settings (key, value) VALUES ('vapid', $1) ON CONFLICT (key) DO NOTHING", [JSON.stringify(webpush.generateVAPIDKeys())]);
+    await pool.query("INSERT INTO app_settings (key, value) VALUES ('vapid', $1) ON CONFLICT (key) DO NOTHING", [JSON.stringify((await webPush()).generateVAPIDKeys())]);
     const { rows } = await pool.query("SELECT value FROM app_settings WHERE key = 'vapid'");
     return rows[0].value;
   })().catch((err) => {
@@ -124,8 +126,8 @@ async function dueFor(barberId) {
     pool.query(
       `SELECT id, user_id FROM queue_entries
         WHERE barber_id = $1 AND status = 'no_show' AND moved_back >= $2 AND user_id IS NOT NULL
-          AND finished_at > now() - interval '10 minutes'`,
-      [barberId, RULES.maxMoveBacks],
+          AND finished_at > $3`,
+      [barberId, RULES.maxMoveBacks, Date.now() - 10 * 60 * 1000],
     ),
   ]);
   return due(orderQueue(byBarber.get(barberId) || []), lost.rows);
@@ -134,7 +136,7 @@ async function dueFor(barberId) {
 // Marks a message as sent; false if someone else already did.
 async function claim(entryId, token) {
   const { rowCount } = await pool.query(
-    "UPDATE queue_entries SET push_sent = array_append(push_sent, $2) WHERE id = $1 AND NOT ($2 = ANY(push_sent))",
+    "UPDATE queue_entries SET push_sent = json_insert(push_sent, '$[#]', $2) WHERE id = $1 AND $2 NOT IN (SELECT value FROM json_each(push_sent))",
     [entryId, token],
   );
   return rowCount === 1;
@@ -146,7 +148,7 @@ export async function notifyLine(barberId) {
   try {
     const messages = await dueFor(barberId);
     if (!messages.length) return;
-    const { rows: subs } = await pool.query("SELECT * FROM push_subscriptions WHERE user_id = ANY($1::int[])", [messages.map((m) => m.entry.userId)]);
+    const { rows: subs } = await pool.query("SELECT * FROM push_subscriptions WHERE user_id IN (SELECT value FROM json_each($1))", [messages.map((m) => m.entry.userId)]);
     if (!subs.length) return;
     const { rows } = await pool.query("SELECT name, name_ar FROM barbers WHERE id = $1", [barberId]);
     await Promise.all(

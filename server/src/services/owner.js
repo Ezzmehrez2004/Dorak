@@ -63,12 +63,12 @@ export async function requireArea(req, res, next) {
 export async function checkPin(userId, pin) {
   const { rows } = await pool.query(
     `UPDATE users SET
-        pin_tries = CASE WHEN pin_locked_until <= now() THEN 1 ELSE pin_tries + 1 END,
-        pin_locked_until = CASE WHEN pin_locked_until <= now() THEN NULL
-                                WHEN pin_tries + 1 >= $2 THEN now() + make_interval(mins => $3) END
-      WHERE id = $1 AND pin_hash IS NOT NULL AND (pin_locked_until IS NULL OR pin_locked_until <= now())
+        pin_tries = CASE WHEN pin_locked_until <= $4 THEN 1 ELSE pin_tries + 1 END,
+        pin_locked_until = CASE WHEN pin_locked_until <= $4 THEN NULL
+                                WHEN pin_tries + 1 >= $2 THEN $4 + $3 * 60000 END
+      WHERE id = $1 AND pin_hash IS NOT NULL AND (pin_locked_until IS NULL OR pin_locked_until <= $4)
       RETURNING pin_hash, pin_tries`,
-    [userId, MAX_TRIES, LOCK_MINUTES],
+    [userId, MAX_TRIES, LOCK_MINUTES, Date.now()],
   );
   if (!rows[0]) throw new ApiError(429, `Too many wrong PINs. Try again in ${LOCK_MINUTES} minutes.`);
   if (!isPin(pin) || !(await bcrypt.compare(pin, rows[0].pin_hash))) {

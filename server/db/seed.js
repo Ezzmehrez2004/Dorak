@@ -17,9 +17,9 @@ export const OWNER_PASSWORDS = {
 };
 
 const shops = [
-  ["Salon El Ostaz", "Nasr City", "14 Abbas El Akkad St.", "12 pm to 12 am"],
-  ["Gentlemen's Corner", "Maadi", "Road 9, near the metro", "1 pm to 1 am"],
-  ["Kasr El Shaar", "Heliopolis", "Baghdad St., Korba", "11 am to 11 pm"],
+  ["Salon El Ostaz", "Nasr City", "14 Abbas El Akkad St.", "صالون الأستاذ", "مدينة نصر", "١٤ شارع عباس العقاد", 720, 1440],
+  ["Gentlemen's Corner", "Maadi", "Road 9, near the metro", "جنتلمنز كورنر", "المعادي", "شارع ٩، جنب المترو", 780, 1500],
+  ["Kasr El Shaar", "Heliopolis", "Baghdad St., Korba", "قصر الشعر", "مصر الجديدة", "شارع بغداد، الكوربة", 660, 1380],
 ];
 
 const users = [
@@ -31,33 +31,31 @@ const users = [
 ];
 
 const barbers = [
-  [1, "Hassan Fouad", "Skin fades", 12],
-  [1, "Sherif Adel", "Classic scissor cuts", 20],
-  [2, "Mido Saber", "Beard sculpting", 7],
-  [2, "Ramy Lotfy", "Textured crops", 4],
-  [3, "Am Sayed", "Hot towel shaves", 31],
-  [3, "Karim Hosny", "Kids' cuts", 6],
-  [3, "Youssef Nader", "Skin fades", 2],
+  [1, "Hassan Fouad", "Skin fades", 12, "حسن فؤاد", "سكين فيد"],
+  [1, "Sherif Adel", "Classic scissor cuts", 20, "شريف عادل", "قص كلاسيك بالمقص"],
+  [2, "Mido Saber", "Beard sculpting", 7, "ميدو صابر", "تحديد دقن"],
+  [2, "Ramy Lotfy", "Textured crops", 4, "رامي لطفي", "قصات تكستشر"],
+  [3, "Am Sayed", "Hot towel shaves", 31, "عم سيد", "حلاقة دقن بالفوطة السخنة"],
+  [3, "Karim Hosny", "Kids' cuts", 6, "كريم حسني", "قص أطفال"],
+  [3, "Youssef Nader", "Skin fades", 2, "يوسف نادر", "سكين فيد"],
 ];
 
 // Every barber offers the same three services; prices scale with experience.
 const serviceTemplates = [
-  ["Haircut", 25, 150],
-  ["Beard trim", 15, 80],
-  ["Haircut and beard", 40, 200],
+  ["Haircut", 25, 150, "قص شعر"],
+  ["Beard trim", 15, 80, "دقن"],
+  ["Haircut and beard", 40, 200, "شعر ودقن"],
 ];
 
 // `client` only needs query(text, params). Tables must be empty.
-// `passwordHash` lets the SQL export reuse a hash so its output is stable.
-// The export keeps that one hash for every account; migration 3
-// (20261207120000_owner_passwords.sql) then sets the owners' own passwords.
-export async function seed(client, now = Date.now(), { passwordHash = null } = {}) {
+// `rounds`: how slow the password hashes are; the tests use quick ones.
+export async function seed(client, now = Date.now(), { rounds = 10 } = {}) {
   const at = (minutesAgo) => new Date(now - minutesAgo * MIN);
-  const hash = passwordHash || (await bcrypt.hash(DEMO_PASSWORD, 10));
+  const hash = await bcrypt.hash(DEMO_PASSWORD, rounds);
   const hashFor = async (role, phone) =>
-    role === "owner" && !passwordHash && OWNER_PASSWORDS[phone] ? bcrypt.hash(OWNER_PASSWORDS[phone], 10) : hash;
+    role === "owner" && OWNER_PASSWORDS[phone] ? bcrypt.hash(OWNER_PASSWORDS[phone], rounds) : hash;
 
-  for (const s of shops) await client.query("INSERT INTO shops (name, area, address, hours) VALUES ($1, $2, $3, $4)", s);
+  for (const s of shops) await client.query("INSERT INTO shops (name, area, address, name_ar, area_ar, address_ar, opens_min, closes_min) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", s);
   for (const [role, shopId, name, phone] of users) {
     await client.query("INSERT INTO users (role, shop_id, name, phone, password_hash, created_at) VALUES ($1, $2, $3, $4, $5, $6)", [
       role,
@@ -68,20 +66,23 @@ export async function seed(client, now = Date.now(), { passwordHash = null } = {
       new Date(now - 30 * DAY),
     ]);
   }
-  for (const [shopId, name, specialty, years] of barbers) {
-    const { rows } = await client.query("INSERT INTO barbers (shop_id, name, specialty, years) VALUES ($1, $2, $3, $4) RETURNING id", [
+  for (const [shopId, name, specialty, years, nameAr, specialtyAr] of barbers) {
+    const { rows } = await client.query("INSERT INTO barbers (shop_id, name, specialty, years, name_ar, specialty_ar) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [
       shopId,
       name,
       specialty,
       years,
+      nameAr,
+      specialtyAr,
     ]);
     const multiplier = years >= 20 ? 1.5 : years >= 7 ? 1.25 : 1;
-    for (const [svc, duration, base] of serviceTemplates) {
-      await client.query("INSERT INTO services (barber_id, name, duration, price) VALUES ($1, $2, $3, $4)", [
+    for (const [svc, duration, base, svcAr] of serviceTemplates) {
+      await client.query("INSERT INTO services (barber_id, name, duration, price, name_ar) VALUES ($1, $2, $3, $4, $5)", [
         rows[0].id,
         svc,
         duration,
         Math.round((base * multiplier) / 10) * 10,
+        svcAr,
       ]);
     }
   }
@@ -165,7 +166,7 @@ export async function seed(client, now = Date.now(), { passwordHash = null } = {
     [visits[3], 3, "Tamer G.", 4, "", 470],
     [visits[4], 5, "Hossam A.", 5, "The hot towel shave alone is worth the trip.", 645],
     [visits[5], 5, "Mahmoud F.", 5, "Been coming to him for ten years.", 200],
-    [visits[6], 6, "Ali S.", 4, "Patient with my son, good result.", 320],
+    [visits[6], 6, "Ali S.", 4, "Patient with my son, good result.", 320, "شريف عادل", "قص كلاسيك بالمقص"],
   ];
   for (const [entryId, barberId, name, rating, comment, minutesAgo] of reviews) {
     await client.query("INSERT INTO reviews (queue_entry_id, barber_id, customer_name, rating, comment, created_at) VALUES ($1, $2, $3, $4, $5, $6)", [

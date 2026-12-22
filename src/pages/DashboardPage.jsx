@@ -29,7 +29,8 @@ const remembered = () => {
 export default function DashboardPage() {
   const { t, mins, pick, msg, num, list } = useLang();
   const h = useHours();
-  const queue = useApi(() => get("/api/queue"), [], { pollMs: OWNER_POLL_MS });
+  const [showLog, setShowLog] = useState(false);
+  const queue = useApi(() => get("/api/queue", { activity: showLog ? 1 : 0 }), [showLog], { pollMs: OWNER_POLL_MS });
   const [barberId, setBarberId] = useState(remembered);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -234,7 +235,7 @@ export default function DashboardPage() {
 
       <InstallCard />
 
-      <details className="dk-more">
+      <details className="dk-more" onToggle={(e) => setShowLog(e.currentTarget.open)}>
         <summary>{t("activity")}</summary>
         <ActivityLog events={activity} showNames />
       </details>

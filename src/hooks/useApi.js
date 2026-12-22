@@ -33,7 +33,8 @@ export function useApi(loader, deps, { pollMs = 0, skip = false } = {}) {
           if (!cancelled) setState((s) => ({ ...s, data: background ? s.data : null, loading: false, error }));
         })
         .finally(() => {
-          if (!cancelled && pollMs) timer = setTimeout(() => run(true), pollMs);
+          // Nobody is looking: wait for them to come back (onReturn below).
+          if (!cancelled && pollMs) timer = setTimeout(() => (document.visibilityState === "visible" ? run(true) : undefined), pollMs);
         });
     };
 

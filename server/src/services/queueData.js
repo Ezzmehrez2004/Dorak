@@ -1,5 +1,5 @@
 /*
- * Reads queue rows from PostgreSQL and turns them into the plain objects
+ * Reads queue rows from the database and turns them into the plain objects
  * the shared queue math (shared/queue.js) works with: camelCase fields,
  * timestamps as milliseconds, and the service's duration attached.
  * `db` is the pool or a transaction client.
@@ -49,7 +49,7 @@ export async function activeEntriesByBarber(db, barberIds = null) {
     `SELECT ${ENTRY_COLUMNS}
        FROM queue_entries e JOIN services s ON s.id = e.service_id JOIN barbers br ON br.id = e.barber_id
       WHERE e.status IN ('waiting', 'in_chair')
-        AND ($1::int[] IS NULL OR e.barber_id = ANY($1::int[]))`,
+        AND ($1 IS NULL OR e.barber_id IN (SELECT value FROM json_each($1)))`,
     [barberIds],
   );
   const byBarber = new Map();

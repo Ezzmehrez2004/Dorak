@@ -6,7 +6,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { manifest } from "../../../shared/manifest.js";
 import { VERIFY } from "../../../shared/rules.js";
 import { normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
@@ -14,6 +13,7 @@ import { config } from "../config.js";
 import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
 import { endSession, guestFromHandoff, handoffToken, publicUser, requireUser, startSession } from "../middleware/auth.js";
+import { limitTries } from "../middleware/limit.js";
 import { strikeStatus, sweep } from "../services/rules.js";
 import { usualFor } from "../services/usual.js";
 import { ticketView } from "../services/views.js";
@@ -23,19 +23,11 @@ const MIN = 60 * 1000;
 const BCRYPT_ROUNDS = config.isTest ? 4 : 12;
 // Compared against when the phone number is unknown, so a wrong number
 // takes as long as a wrong password (no account enumeration by timing).
-const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
+const DUMMY_HASH = `$2a$${String(BCRYPT_ROUNDS).padStart(2, "0")}$${"a".repeat(21)}u${"a".repeat(31)}`;
 
 // Brute-force protection: per IP address, on the endpoints that check secrets.
-const limiter = (max, minutes) =>
-  rateLimit({
-    windowMs: minutes * MIN,
-    limit: config.isTest ? 1000 : max,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    handler: (req, res, next) => next(new ApiError(429, "Too many attempts. Wait a few minutes and try again.")),
-  });
-const loginLimiter = limiter(10, 15);
-const signupLimiter = limiter(20, 60);
+const loginLimiter = limitTries("login", 10, 15);
+const signupLimiter = limitTries("signup", 20, 60);
 
 // Verification codes are stored as an HMAC, never in plain text.
 const hashCode = (code) => crypto.createHmac("sha256", config.jwtSecret).update(code).digest("hex");
@@ -93,9 +85,9 @@ router.post("/register", signupLimiter, async (req, res, next) => {
   }
 });
 
-async function findPending(db, pendingId, lock = false) {
+async function findPending(db, pendingId) {
   const id = requireId(pendingId, "Sign-up id");
-  const { rows } = await db.query(`SELECT * FROM phone_verifications WHERE id = $1 ${lock ? "FOR UPDATE" : ""}`, [id]);
+  const { rows } = await db.query(`SELECT * FROM phone_verifications WHERE id = $1`, [id]);
   if (!rows[0]) throw new ApiError(404, "This sign-up has expired. Start again.");
   return rows[0];
 }
@@ -105,7 +97,7 @@ router.post("/resend-code", signupLimiter, async (req, res, next) => {
   try {
     requireSms();
     const result = await withTransaction(async (client) => {
-      const pending = await findPending(client, req.body.pendingId, true);
+      const pending = await findPending(client, req.body.pendingId);
       const waitSeconds = Math.ceil((new Date(pending.sent_at).getTime() + VERIFY.resendSeconds * 1000 - Date.now()) / 1000);
       if (waitSeconds > 0) throw new ApiError(429, `Wait ${waitSeconds} seconds before asking for a new code.`);
       const code = newCode();
@@ -127,7 +119,7 @@ router.post("/resend-code", signupLimiter, async (req, res, next) => {
 router.post("/verify", loginLimiter, async (req, res, next) => {
   try {
     const user = await withTransaction(async (client) => {
-      const pending = await findPending(client, req.body.pendingId, true);
+      const pending = await findPending(client, req.body.pendingId);
       assertValid(validateCode(req.body));
       if (Date.now() > new Date(pending.expires_at).getTime()) {
         throw new ApiError(410, "This code has expired. Send a new one.", { code: 'Code expired. Select "Send a new code".' });

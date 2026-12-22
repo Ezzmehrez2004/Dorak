@@ -11,7 +11,7 @@ const threshold = LEVELS[config.logLevel] ?? LEVELS.info;
 function write(level, message, fields = {}) {
   if (LEVELS[level] < threshold) return;
   const line = JSON.stringify({ time: new Date().toISOString(), level, msg: message, ...fields });
-  (level === "error" || level === "warn" ? process.stderr : process.stdout).write(`${line}\n`);
+  (level === "error" || level === "warn" ? console.error : console.log)(line);
 }
 
 export const log = {

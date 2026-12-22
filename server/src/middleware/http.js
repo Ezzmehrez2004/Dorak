@@ -43,13 +43,12 @@ export function notFound(req, res, next) {
   next(new ApiError(404, `Unknown endpoint ${req.method} ${req.path}`));
 }
 
-// Postgres error codes we turn into clear 4xx answers.
-const PG_CONFLICTS = {
+// Broken "must be unique" rules, as clear answers.
+const CONFLICTS = {
   one_active_ticket_per_user: "You already have an active ticket. Leave that queue first.",
   one_in_chair_per_barber: "Finish the customer in the chair before seating the next one.",
-  reviews_queue_entry_id_key: "This visit already has a review.",
+  one_review_per_visit: "This visit already has a review.",
   one_account_per_phone: "An account with this number already exists.",
-  users_phone_key: "An account with this number already exists.",
 };
 
 /*
@@ -61,7 +60,7 @@ const PG_CONFLICTS = {
 export function errorHandler(err, req, res, next) {
   if (err.type === "entity.parse.failed") err = new ApiError(400, "The request body is not valid JSON.");
   if (err.type === "entity.too.large") err = new ApiError(413, "The request body is too large.");
-  if (err.code === "23505" && PG_CONFLICTS[err.constraint]) err = new ApiError(409, PG_CONFLICTS[err.constraint]);
+  if (CONFLICTS[err.unique]) err = new ApiError(409, CONFLICTS[err.unique]);
 
   if (err instanceof ApiError) {
     const body = { error: { message: err.message, requestId: req.id } };

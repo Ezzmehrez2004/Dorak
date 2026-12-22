@@ -1,18 +1,40 @@
 import bcrypt from "bcryptjs";
 import request from "supertest";
+import { nodeDriver } from "../db/node-driver.js";
 import { setupDatabase } from "../db/setup.js";
 import { OWNER_PASSWORDS } from "../db/seed.js";
 import { createApp } from "../src/app.js";
-import { pool } from "../src/db.js";
+import { connect, pool as db, SQL_NOW } from "../src/db.js";
 
+connect(nodeDriver());
+await setupDatabase({ rounds: 4 });
 export const app = createApp();
-export { pool };
+
+/*
+ * The tests were written for PostgreSQL and are kept word for word, so they
+ * hold this version to the same promises. This puts the few PostgreSQL
+ * phrases they use into SQLite's words; the site itself never needs it.
+ */
+const UNIT = { second: 1000, minute: 60000, hour: 3600000, day: 86400000 };
+const translate = (sql) =>
+  sql
+    .replace(/interval '(\d+) (second|minute|hour|day)s?'/g, (_, n, unit) => n * UNIT[unit])
+    .replace(/make_interval\(mins => (\$\d+)\)/g, "($1 * 60000)")
+    .replace(/now\(\)/g, SQL_NOW)
+    .replace(/days_off = '\{\}'/g, "days_off = '[]'");
+export const pool = {
+  async query(sql, values) {
+    if (values || !sql.includes(";")) return db.query(translate(sql), values);
+    return db.script(translate(sql));
+  },
+  end: async () => {},
+};
 export const PASSWORD = "demo1234";
 
 // Fresh schema and demo data before each test, so tests don't depend on each other.
 // Shops never close, so the tests pass at any hour; hours have their own tests.
 export async function resetDb() {
-  await setupDatabase();
+  await setupDatabase({ rounds: 4 });
   await pool.query("UPDATE shops SET opens_min = 0, closes_min = 1440, days_off = '{}'");
 }
 

@@ -4,13 +4,14 @@
  * can't open or change another shop's queue by editing an id.
  */
 import { Router } from "express";
-import { pool, withTransaction } from "../db.js";
+import { pool, shared, withTransaction } from "../db.js";
 import { ApiError, requireId } from "../errors.js";
 import { requireRole } from "../middleware/auth.js";
 import { barberQueue } from "../services/queueData.js";
 import { notifyLine } from "../services/push.js";
 import { applyConfirmationRules, endBreak, lockBarber, recordEvent, sweep } from "../services/rules.js";
 import { barberSummaries, confirmState, eventView, publicQueueEntry } from "../services/views.js";
+import { cairoNow } from "../../../shared/hours.js";
 import { chairOverdue, chairTime, maskName } from "../../../shared/queue.js";
 import { validateName } from "../../../shared/validation.js";
 
@@ -21,65 +22,72 @@ const owner = requireRole("owner");
 router.get("/queue", owner, async (req, res, next) => {
   try {
     const shopId = req.user.shop_id;
-    const now = Date.now();
-    const shop = await pool.query(`SELECT id, name, area, address, name_ar AS "nameAr", area_ar AS "areaAr" FROM shops WHERE id = $1`, [shopId]);
-    if (!shop.rows[0]) throw new ApiError(404, `No shop with id ${shopId}.`);
-
-    const ids = await pool.query("SELECT id FROM barbers WHERE shop_id = $1 AND active", [shopId]);
-    await sweep(ids.rows.map((r) => r.id), now);
-
-    const [list, served, activity, services] = await Promise.all([
-      barberSummaries(pool, { shopId }, now),
-      pool.query(
-        `SELECT e.barber_id, COUNT(*) AS n FROM queue_entries e JOIN barbers b ON b.id = e.barber_id
-          WHERE b.shop_id = $1 AND e.status = 'served' AND e.finished_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo'
-          GROUP BY e.barber_id`,
-        [shopId],
-      ),
-      pool.query(
-        `SELECT ev.*, e.customer_name, b.name AS barber_name, b.name_ar AS barber_name_ar
-           FROM queue_events ev
-           JOIN queue_entries e ON e.id = ev.entry_id
-           JOIN barbers b ON b.id = ev.barber_id
-          WHERE b.shop_id = $1
-          ORDER BY ev.id DESC LIMIT 30`,
-        [shopId],
-      ),
-      pool.query(
-        `SELECT s.id, s.barber_id AS "barberId", s.name, s.name_ar AS "nameAr", s.duration, s.price
-           FROM services s JOIN barbers b ON b.id = s.barber_id WHERE b.shop_id = $1 AND s.active ORDER BY s.id`,
-        [shopId],
-      ),
-    ]);
-    const servedBy = new Map(served.rows.map((r) => [r.barber_id, r.n]));
-
-    res.json({
-      shop: shop.rows[0],
-      barbers: list.map(({ summary, queue }) => ({
-        ...summary,
-        queue: queue.map((e) => ({
-          ...publicQueueEntry(e),
-          customerName: e.customerName,
-          phone: e.phone, // for the WhatsApp and call buttons, only while they're in line
-          contacted: e.contacted,
-          lang: e.lang,
-          source: e.source,
-          joinedAt: e.joinedAt,
-          startedAt: e.startedAt,
-          duration: e.duration,
-          workedMs: e.startedAt ? chairTime(e, now) : null,
-          overdue: chairOverdue(e, now),
-          confirm: confirmState(e, now),
-        })),
-        services: services.rows.filter((s) => s.barberId === summary.id),
-        servedToday: servedBy.get(summary.id) || 0,
-      })),
-      activity: activity.rows.map(eventView),
-    });
+    // The list of what happened is only read while the screen shows it.
+    const withActivity = req.query.activity !== "0";
+    res.json(await shared(`queue:${shopId}:${withActivity}`, 20, () => shopQueue(shopId, withActivity)));
   } catch (err) {
     next(err);
   }
 });
+
+async function shopQueue(shopId, withActivity) {
+  const now = Date.now();
+  const shop = await pool.query(`SELECT id, name, area, address, name_ar AS "nameAr", area_ar AS "areaAr" FROM shops WHERE id = $1`, [shopId]);
+  if (!shop.rows[0]) throw new ApiError(404, `No shop with id ${shopId}.`);
+
+  const ids = await pool.query("SELECT id FROM barbers WHERE shop_id = $1 AND active", [shopId]);
+  await sweep(ids.rows.map((r) => r.id), now);
+
+  const [list, served, activity, services] = await Promise.all([
+    barberSummaries(pool, { shopId }, now),
+    pool.query(
+      `SELECT e.barber_id, COUNT(*) AS n FROM queue_entries e JOIN barbers b ON b.id = e.barber_id
+        WHERE b.shop_id = $1 AND e.status = 'served' AND e.finished_at >= $2
+        GROUP BY e.barber_id`,
+      [shopId, now - cairoNow(now).minute * 60 * 1000 - (now % 60000)],
+    ),
+    !withActivity ? { rows: [] } : pool.query(
+      `SELECT ev.*, e.customer_name, b.name AS barber_name, b.name_ar AS barber_name_ar
+         FROM barbers b
+         -- Each barber's latest few first, so old events are never read.
+         CROSS JOIN queue_events ev ON ev.id IN (SELECT id FROM queue_events WHERE barber_id = b.id ORDER BY id DESC LIMIT 30)
+         JOIN queue_entries e ON e.id = ev.entry_id
+        WHERE b.shop_id = $1
+        ORDER BY ev.id DESC LIMIT 30`,
+      [shopId],
+    ),
+    pool.query(
+      `SELECT s.id, s.barber_id AS "barberId", s.name, s.name_ar AS "nameAr", s.duration, s.price
+         FROM services s JOIN barbers b ON b.id = s.barber_id WHERE b.shop_id = $1 AND s.active ORDER BY s.id`,
+      [shopId],
+    ),
+  ]);
+  const servedBy = new Map(served.rows.map((r) => [r.barber_id, r.n]));
+
+  return {
+    shop: shop.rows[0],
+    barbers: list.map(({ summary, queue }) => ({
+      ...summary,
+      queue: queue.map((e) => ({
+        ...publicQueueEntry(e),
+        customerName: e.customerName,
+        phone: e.phone, // for the WhatsApp and call buttons, only while they're in line
+        contacted: e.contacted,
+        lang: e.lang,
+        source: e.source,
+        joinedAt: e.joinedAt,
+        startedAt: e.startedAt,
+        duration: e.duration,
+        workedMs: e.startedAt ? chairTime(e, now) : null,
+        overdue: chairOverdue(e, now),
+        confirm: confirmState(e, now),
+      })),
+      services: services.rows.filter((s) => s.barberId === summary.id),
+      servedToday: servedBy.get(summary.id) || 0,
+    })),
+    activity: activity.rows.map(eventView),
+  };
+}
 
 // Allowed dashboard moves: waiting -> in chair or no-show; in chair -> served.
 const TRANSITIONS = {
@@ -103,7 +111,7 @@ router.post("/queue/update", owner, async (req, res, next) => {
     const result = await withTransaction(async (client) => {
       const barberId = found.rows[0].barber_id;
       await lockBarber(client, barberId);
-      const { rows } = await client.query("SELECT * FROM queue_entries WHERE id = $1 FOR UPDATE", [id]);
+      const { rows } = await client.query("SELECT * FROM queue_entries WHERE id = $1", [id]);
       const entry = rows[0];
       if (!entry) throw notFound;
 
@@ -240,11 +248,11 @@ router.post("/queue/postpone", owner, async (req, res, next) => {
         // Ahead of everyone of their kind, whatever time they joined.
         const first = line.find((e) => e.status === "waiting" && e.type === entry.type && e.id !== behind.id);
         const joined = first ? Math.min(entry.joinedAt, first.joinedAt - 1) : entry.joinedAt;
-        await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, paused_ms = 0, joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(joined)]);
+        await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, paused_ms = 0, joined_at = $2, contacted = '[]' WHERE id = $1", [id, new Date(joined)]);
         await seat(client, req.user, barber.id, behind.id, now);
       } else {
         const later = Math.max(behind.joinedAt, entry.joinedAt + 1);
-        await client.query("UPDATE queue_entries SET joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(later)]);
+        await client.query("UPDATE queue_entries SET joined_at = $2, contacted = '[]' WHERE id = $1", [id, new Date(later)]);
         await client.query("UPDATE queue_entries SET joined_at = $2 WHERE id = $1", [behind.id, new Date(entry.joinedAt)]);
       }
       await recordEvent(client, { entryId: id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: "postponed", at: now });
@@ -271,10 +279,10 @@ router.post("/queue/contacted", owner, async (req, res, next) => {
     if (!Object.hasOwn(CONTACT, kind ?? "")) throw new ApiError(400, "Unknown kind of message.");
     await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `UPDATE queue_entries e SET contacted = CASE WHEN $3 = ANY(e.contacted) THEN e.contacted ELSE array_append(e.contacted, $3) END
-           FROM barbers b
-          WHERE e.id = $1 AND b.id = e.barber_id AND b.shop_id = $2 AND e.phone IS NOT NULL AND e.status IN ('waiting', 'in_chair')
-          RETURNING e.barber_id`,
+        `UPDATE queue_entries
+            SET contacted = CASE WHEN $3 IN (SELECT value FROM json_each(contacted)) THEN contacted ELSE json_insert(contacted, '$[#]', $3) END
+          WHERE id = $1 AND barber_id IN (SELECT id FROM barbers WHERE shop_id = $2) AND phone IS NOT NULL AND status IN ('waiting', 'in_chair')
+          RETURNING barber_id`,
         [id, req.user.shop_id, kind],
       );
       if (!rows[0]) throw new ApiError(404, `No ticket #${id} in your shop.`);

@@ -23,16 +23,16 @@ const breakView = (row) => (row.break_started_at ? { since: ms(row.break_started
 export async function loadBarbers(db, { barberIds = null, shopId = null } = {}) {
   const { rows } = await db.query(
     `SELECT b.id, b.shop_id, b.name, b.specialty, b.years, b.name_ar, b.specialty_ar, b.break_started_at, b.break_until,
-            ARRAY(SELECT p.id FROM barber_photos p WHERE p.barber_id = b.id ORDER BY p.id) AS photos,
+            (SELECT json_group_array(p.id) FROM (SELECT id FROM barber_photos WHERE barber_id = b.id ORDER BY id) p) AS photos,
             sh.name AS shop_name, sh.area AS shop_area, sh.address AS shop_address,
             sh.name_ar AS shop_name_ar, sh.area_ar AS shop_area_ar, sh.address_ar AS shop_address_ar,
             sh.opens_min AS shop_opens, sh.closes_min AS shop_closes, sh.days_off AS shop_days_off,
-            (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM reviews r WHERE r.barber_id = b.id) AS rating,
+            (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.barber_id = b.id) AS rating,
             (SELECT COUNT(*) FROM reviews r WHERE r.barber_id = b.id) AS review_count,
             (SELECT MIN(price) FROM services sv WHERE sv.barber_id = b.id AND sv.active) AS from_price
        FROM barbers b JOIN shops sh ON sh.id = b.shop_id
-      WHERE b.active AND ($1::int[] IS NULL OR b.id = ANY($1::int[]))
-        AND ($2::int IS NULL OR b.shop_id = $2)
+      WHERE b.active AND ($1 IS NULL OR b.id IN (SELECT value FROM json_each($1)))
+        AND ($2 IS NULL OR b.shop_id = $2)
       ORDER BY b.id`,
     [barberIds, shopId],
   );

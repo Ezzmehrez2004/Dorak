@@ -6,13 +6,14 @@ import path from "node:path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
-import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { config } from "./config.js";
 import { pool } from "./db.js";
 import { ApiError } from "./errors.js";
 import { loadUser } from "./middleware/auth.js";
+import { limitRequests } from "./middleware/limit.js";
 import { errorHandler, notFound, requestLogger, requireJson } from "./middleware/http.js";
+import adminRoutes from "./routes/admin.js";
 import authRoutes, { manifestRoute, meRoute } from "./routes/auth.js";
 import browseRoutes from "./routes/browse.js";
 import dashboardRoutes from "./routes/dashboard.js";
@@ -40,19 +41,11 @@ export function createApp() {
     }),
   );
   app.use("/api/manage/photo", express.json({ limit: "900kb" })); // a shrunk photo; everything else is tiny
+  app.use("/api/admin/import", (req, res, next) => (config.adminToken ? express.json({ limit: "20mb" })(req, res, next) : next()));
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
   app.use(requireJson);
-  app.use(
-    "/api",
-    rateLimit({
-      windowMs: 60 * 1000,
-      limit: config.isTest ? 10000 : 300,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      handler: (req, res, next) => next(new ApiError(429, "Too many requests. Slow down and try again in a minute.")),
-    }),
-  );
+  app.use("/api", limitRequests(300, 60 * 1000));
 
   // Health check for the hosting platform: also checks the database.
   app.get("/api/health", async (req, res, next) => {
@@ -75,6 +68,7 @@ export function createApp() {
   app.use("/api", dashboardRoutes);
   app.use("/api/manage", manageRoutes);
   app.use("/api/demo", demoRoutes);
+  app.use("/api/admin", adminRoutes);
 
   // Optional: serve the built React site (dist/) from this same server, so
   // one free web service hosts everything. Set STATIC_DIR to enable it.

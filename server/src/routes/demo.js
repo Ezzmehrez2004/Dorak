@@ -9,14 +9,14 @@
  * so never set the variable on a site with real customers.
  */
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { wipe } from "../../db/schema.js";
 import { seed } from "../../db/seed.js";
 import { config } from "../config.js";
 import { withTransaction } from "../db.js";
 import { ApiError } from "../errors.js";
 import { log } from "../logger.js";
+import { limitTries } from "../middleware/limit.js";
 
 const router = Router();
 
@@ -29,25 +29,13 @@ const tokenMatches = (given) => {
 router.post(
   "/reset",
   (req, res, next) => (config.demoResetToken ? next() : next(new ApiError(404, `Unknown endpoint ${req.method} ${req.originalUrl}`))),
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: config.isTest ? 1000 : 5,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    handler: (req, res, next) => next(new ApiError(429, "Too many attempts. Wait a few minutes and try again.")),
-  }),
+  limitTries("demo-reset", 5, 15),
   async (req, res, next) => {
     try {
       if (!tokenMatches(req.get("X-Demo-Reset-Token"))) throw new ApiError(403, "Wrong or missing reset token.");
       await withTransaction(async (client) => {
-        await client.query(
-          `TRUNCATE queue_events, reviews, queue_entries, services, barbers, phone_verifications, users, shops
-           RESTART IDENTITY CASCADE`,
-        );
+        await wipe(client);
         await seed(client);
-        await client.query(await fs.readFile(new URL("../../../netlify/database/migrations/20261222120100_arabic_demo_names.sql", import.meta.url), "utf8"));
-        // seed.js uses passwords anyone can read; never bring those back online.
-        if (config.isProduction) await client.query(await fs.readFile(new URL("../../../netlify/database/migrations/20261222210100_private_passwords.sql", import.meta.url), "utf8"));
       });
       log.warn("Demo data reset", { reqId: req.id });
       res.json({ ok: true, message: "Demo data reloaded. Everyone has been logged out of their old tickets." });
