@@ -9,9 +9,9 @@ import { ApiError, requireId } from "../errors.js";
 import { requireRole } from "../middleware/auth.js";
 import { barberQueue } from "../services/queueData.js";
 import { notifyLine } from "../services/push.js";
-import { applyConfirmationRules, lockBarber, recordEvent, sweep } from "../services/rules.js";
+import { applyConfirmationRules, endBreak, lockBarber, recordEvent, sweep } from "../services/rules.js";
 import { barberSummaries, confirmState, eventView, publicQueueEntry } from "../services/views.js";
-import { chairOverdue, maskName } from "../../../shared/queue.js";
+import { chairOverdue, chairTime, maskName } from "../../../shared/queue.js";
 import { validateName } from "../../../shared/validation.js";
 
 const router = Router();
@@ -22,10 +22,10 @@ router.get("/queue", owner, async (req, res, next) => {
   try {
     const shopId = req.user.shop_id;
     const now = Date.now();
-    const shop = await pool.query(`SELECT id, name, area, address, hours, name_ar AS "nameAr", area_ar AS "areaAr" FROM shops WHERE id = $1`, [shopId]);
+    const shop = await pool.query(`SELECT id, name, area, address, name_ar AS "nameAr", area_ar AS "areaAr" FROM shops WHERE id = $1`, [shopId]);
     if (!shop.rows[0]) throw new ApiError(404, `No shop with id ${shopId}.`);
 
-    const ids = await pool.query("SELECT id FROM barbers WHERE shop_id = $1", [shopId]);
+    const ids = await pool.query("SELECT id FROM barbers WHERE shop_id = $1 AND active", [shopId]);
     await sweep(ids.rows.map((r) => r.id), now);
 
     const [list, served, activity, services] = await Promise.all([
@@ -47,7 +47,7 @@ router.get("/queue", owner, async (req, res, next) => {
       ),
       pool.query(
         `SELECT s.id, s.barber_id AS "barberId", s.name, s.name_ar AS "nameAr", s.duration, s.price
-           FROM services s JOIN barbers b ON b.id = s.barber_id WHERE b.shop_id = $1 ORDER BY s.id`,
+           FROM services s JOIN barbers b ON b.id = s.barber_id WHERE b.shop_id = $1 AND s.active ORDER BY s.id`,
         [shopId],
       ),
     ]);
@@ -67,6 +67,7 @@ router.get("/queue", owner, async (req, res, next) => {
           joinedAt: e.joinedAt,
           startedAt: e.startedAt,
           duration: e.duration,
+          workedMs: e.startedAt ? chairTime(e, now) : null,
           overdue: chairOverdue(e, now),
           confirm: confirmState(e, now),
         })),
@@ -135,7 +136,7 @@ router.post("/queue/update", owner, async (req, res, next) => {
 // Locks one of this owner's barbers; anyone else's answers 404.
 async function lockOwnBarber(client, user, value) {
   const barber = await lockBarber(client, requireId(value, "Barber id"));
-  if (!barber || barber.shop_id !== user.shop_id) throw new ApiError(404, "No such barber in your shop.");
+  if (!barber?.active || barber.shop_id !== user.shop_id) throw new ApiError(404, "No such barber in your shop.");
   return barber;
 }
 
@@ -164,6 +165,7 @@ router.post("/queue/next", owner, async (req, res, next) => {
       if ((current?.id ?? null) !== (req.body.currentId ?? null)) {
         throw new ApiError(409, "The queue just changed. Check it and tap again.");
       }
+      await endBreak(client, barber.id, now); // working again
       if (current) {
         await client.query("UPDATE queue_entries SET status = $2, finished_at = $3 WHERE id = $1", [current.id, outcome, new Date(now)]);
         await recordEvent(client, { entryId: current.id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: outcome, at: now });
@@ -175,6 +177,39 @@ router.post("/queue/next", owner, async (req, res, next) => {
     });
     await notifyLine(Number(req.body.barberId));
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/*
+ * POST /api/queue/break  { barberId, minutes? }   minutes: when he'll be back, if he knows
+ * POST /api/queue/resume { barberId }
+ * Stops the clock, even in the middle of a haircut, and tells customers.
+ */
+router.post("/queue/break", owner, async (req, res, next) => {
+  try {
+    const now = Date.now();
+    const minutes = req.body.minutes ?? null;
+    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 5 || minutes > 180)) throw new ApiError(400, "A break is 5 to 180 minutes.");
+    await withTransaction(async (client) => {
+      const barber = await lockOwnBarber(client, req.user, req.body.barberId);
+      // Tapping again only changes when he's back; the clock stopped at the first tap.
+      await client.query("UPDATE barbers SET break_started_at = COALESCE(break_started_at, $2), break_until = $3 WHERE id = $1", [barber.id, new Date(now), minutes === null ? null : new Date(now + minutes * 60 * 1000)]);
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/queue/resume", owner, async (req, res, next) => {
+  try {
+    await withTransaction(async (client) => {
+      const barber = await lockOwnBarber(client, req.user, req.body.barberId);
+      await endBreak(client, barber.id, Date.now());
+    });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -205,7 +240,7 @@ router.post("/queue/postpone", owner, async (req, res, next) => {
         // Ahead of everyone of their kind, whatever time they joined.
         const first = line.find((e) => e.status === "waiting" && e.type === entry.type && e.id !== behind.id);
         const joined = first ? Math.min(entry.joinedAt, first.joinedAt - 1) : entry.joinedAt;
-        await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(joined)]);
+        await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, paused_ms = 0, joined_at = $2, contacted = '{}' WHERE id = $1", [id, new Date(joined)]);
         await seat(client, req.user, barber.id, behind.id, now);
       } else {
         const later = Math.max(behind.joinedAt, entry.joinedAt + 1);
@@ -265,7 +300,7 @@ router.post("/queue/walk-in", owner, async (req, res, next) => {
     if (nameError) throw new ApiError(400, nameError, { name: nameError });
     const result = await withTransaction(async (client) => {
       const barber = await lockOwnBarber(client, req.user, req.body.barberId);
-      const { rows: services } = await client.query("SELECT id FROM services WHERE barber_id = $1 ORDER BY id", [barber.id]);
+      const { rows: services } = await client.query("SELECT id FROM services WHERE barber_id = $1 AND active ORDER BY id", [barber.id]);
       const serviceId = req.body.serviceId ? requireId(req.body.serviceId, "Service id") : services[0]?.id;
       if (!services.some((s) => s.id === serviceId)) throw new ApiError(400, "Choose a service from the list.");
       await applyConfirmationRules(client, barber.id, now);
@@ -277,8 +312,9 @@ router.post("/queue/walk-in", owner, async (req, res, next) => {
       );
       const id = rows[0].id;
       await recordEvent(client, { entryId: id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: "joined", details: { type: "walk_in", source: "barber" }, at: now });
-      if (!queue.length) await seat(client, req.user, barber.id, id, now);
-      return { id, status: queue.length ? "waiting" : "in_chair" };
+      const straightIn = !queue.length && !barber.break_started_at; // on a break, they wait
+      if (straightIn) await seat(client, req.user, barber.id, id, now);
+      return { id, status: straightIn ? "in_chair" : "waiting" };
     });
     res.status(201).json(result);
   } catch (err) {

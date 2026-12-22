@@ -1,6 +1,8 @@
 import { Link, useParams } from "react-router-dom";
 import { get } from "../api/api.js";
+import Hours, { resting, useHours } from "../components/Hours.jsx";
 import Line from "../components/Line.jsx";
+import Photos from "../components/Photos.jsx";
 import ReviewList from "../components/ReviewList.jsx";
 import StarRating from "../components/StarRating.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
@@ -30,24 +32,27 @@ export default function BarberPage() {
   const { barberId } = useParams();
   const { user } = useAuth();
   const { t, mins, pick, date, list } = useLang();
+  const h = useHours();
   const { data: barber, loading, error, reload, updatedAt } = useApi(() => get("/api/barber", { id: barberId }), [barberId], { pollMs: POLL_MS });
 
   if (loading && !barber) return <div className="container dk-page"><LoadingState /></div>;
   if (error && !barber) return <BarberProblem error={error} reload={reload} />;
 
+  const { shop } = barber;
   const waiting = barber.queueLength - (barber.chairBusy ? 1 : 0);
   return (
     <div className="container dk-page dk-barber">
       <header>
         <h1 className="dk-h1">{pick(barber, "name")}</h1>
         <p className="dk-lead">
-          {list(pick(barber.shop, "name"), pick(barber.shop, "address"), pick(barber.shop, "area"))}
+          {list(pick(shop, "name"), pick(shop, "address"), pick(shop, "area"))}
+          <br />
+          <Hours shop={shop} full />
         </p>
         <p className="dk-facts">
           <StarRating value={barber.rating} count={barber.rating === null ? undefined : barber.reviewCount} />
           <span>{pick(barber, "specialty")}</span>
           <span>{t("yearsCutting", { n: barber.years })}</span>
-          <span>{t("openHours", { hours: pick(barber.shop, "hours") })}</span>
         </p>
       </header>
 
@@ -56,10 +61,18 @@ export default function BarberPage() {
         <Line busy={barber.chairBusy} waiting={waiting} max={7} className="dk-line--big" />
         <div className="dk-stage__foot">
           <div>
-            <Wait minutes={barber.waitMinutes} size="lg" />
+            {!shop.open ? (
+              <span className="dk-wait dk-wait--lg">{t("closedNow")}</span>
+            ) : resting(barber) ? (
+              <span className="dk-wait dk-wait--lg">{t("breakShort")}</span>
+            ) : (
+              <Wait minutes={barber.waitMinutes} size="lg" />
+            )}
+            {shop.open && barber.onBreak && !resting(barber) && <p className="dk-stage__sub">{h.breakText(barber.onBreak)}</p>}
+            {!shop.open && <p className="dk-stage__sub">{h.opens(shop)}</p>}
             <p className="dk-stage__sub">{barber.queueLength ? t("inLine", { n: barber.queueLength }) : t("nobody")}</p>
           </div>
-          {user?.role !== "owner" && (
+          {user?.role !== "owner" && shop.open && (
             <Link to={`/barbers/${barber.id}/join`} className="btn btn-primary btn-lg dk-join">
               {t("joinLine")}
             </Link>
@@ -69,6 +82,8 @@ export default function BarberPage() {
         {error && <Note kind="warn">{t("refreshError")}</Note>}
         {updatedAt && <p className="dk-stage__time">{t("updated", { time: date(updatedAt, { hour: "numeric", minute: "2-digit" }) })}</p>}
       </section>
+
+      <Photos ids={barber.photos} name={pick(barber, "name")} />
 
       <section aria-labelledby="services-h">
         <h2 id="services-h" className="dk-h2">{t("services")}</h2>

@@ -11,7 +11,8 @@ const ms = (value) => (value ? new Date(value).getTime() : null);
 export const ENTRY_COLUMNS = `
   e.id, e.barber_id, e.service_id, e.user_id, e.customer_name, e.phone, e.type, e.status,
   e.priority_fee, e.joined_at, e.started_at, e.finished_at, e.confirm_requested_at,
-  e.confirmed_at, e.moved_back, s.duration, s.name AS service_name, s.name_ar AS service_name_ar, e.source, e.contacted, e.lang`;
+  e.confirmed_at, e.moved_back, s.duration, s.name AS service_name, s.name_ar AS service_name_ar, e.source, e.contacted, e.lang,
+  e.paused_ms, br.break_started_at, br.break_until`;
 
 export function toEntry(row) {
   return {
@@ -24,6 +25,9 @@ export function toEntry(row) {
     source: row.source,
     contacted: row.contacted,
     lang: row.lang,
+    pausedMs: row.paused_ms,
+    breakStartedAt: ms(row.break_started_at),
+    breakUntil: ms(row.break_until),
     type: row.type,
     status: row.status,
     priorityFee: row.priority_fee,
@@ -43,7 +47,7 @@ export function toEntry(row) {
 export async function activeEntriesByBarber(db, barberIds = null) {
   const { rows } = await db.query(
     `SELECT ${ENTRY_COLUMNS}
-       FROM queue_entries e JOIN services s ON s.id = e.service_id
+       FROM queue_entries e JOIN services s ON s.id = e.service_id JOIN barbers br ON br.id = e.barber_id
       WHERE e.status IN ('waiting', 'in_chair')
         AND ($1::int[] IS NULL OR e.barber_id = ANY($1::int[]))`,
     [barberIds],

@@ -35,8 +35,24 @@ const DAY = 24 * 60 * MIN;
 
 // Serializes all queue changes for one barber until the transaction ends.
 export async function lockBarber(client, barberId) {
-  const { rows } = await client.query("SELECT id, shop_id, name FROM barbers WHERE id = $1 FOR UPDATE", [barberId]);
+  const { rows } = await client.query("SELECT id, shop_id, name, active, break_started_at, break_until FROM barbers WHERE id = $1 FOR UPDATE", [barberId]);
   return rows[0] || null;
+}
+
+/*
+ * Ends a break, if there is one: its length is taken off the time of whoever
+ * is in the chair. The caller holds the barber lock.
+ */
+export async function endBreak(client, barberId, now) {
+  await client.query(
+    `UPDATE queue_entries e
+        SET paused_ms = e.paused_ms + GREATEST(0, EXTRACT(EPOCH FROM ($2::timestamptz - GREATEST(e.started_at, b.break_started_at))) * 1000)::int
+       FROM barbers b
+      WHERE b.id = $1 AND e.barber_id = b.id AND e.status = 'in_chair' AND b.break_started_at IS NOT NULL`,
+    [barberId, new Date(now)],
+  );
+  const { rowCount } = await client.query("UPDATE barbers SET break_started_at = NULL, break_until = NULL WHERE id = $1 AND break_started_at IS NOT NULL", [barberId]);
+  return rowCount > 0;
 }
 
 export async function recordEvent(client, { entryId, barberId, actor, actorUserId = null, action, details = {}, at }) {
@@ -59,6 +75,8 @@ async function closeLeftovers(client, barberId, now) {
         AND ((status = 'in_chair' AND started_at < $2) OR (status = 'waiting' AND joined_at < $3))`,
     [barberId, new Date(now - RULES.chairLeftoverHours * 60 * MIN), new Date(now - RULES.waitingLeftoverHours * 60 * MIN)],
   );
+  // A break nobody ended is over by now too.
+  await client.query("UPDATE barbers SET break_started_at = NULL, break_until = NULL WHERE id = $1 AND break_started_at < $2", [barberId, new Date(now - RULES.chairLeftoverHours * 60 * MIN)]);
   for (const row of rows) {
     const served = row.status === "in_chair";
     await client.query("UPDATE queue_entries SET status = $2, finished_at = $3 WHERE id = $1", [row.id, served ? "served" : "cancelled", new Date(now)]);
@@ -168,7 +186,8 @@ export async function sweep(barberIds = null, now = Date.now()) {
       WHERE (status = 'in_chair' AND started_at < $2)
          OR (status = 'waiting' AND joined_at < $3)
          OR (status = 'waiting' AND confirmed_at IS NULL AND ahead <= $4
-             AND (confirm_requested_at IS NULL OR ($6 AND confirm_requested_at < $5)))`,
+             AND (confirm_requested_at IS NULL OR ($6 AND confirm_requested_at < $5)))
+     UNION SELECT id FROM barbers WHERE break_started_at < $2 AND ($1::int[] IS NULL OR id = ANY($1::int[]))`,
     [
       barberIds,
       new Date(now - RULES.chairLeftoverHours * 60 * MIN),

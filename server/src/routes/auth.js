@@ -15,6 +15,7 @@ import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
 import { endSession, guestFromHandoff, handoffToken, publicUser, requireUser, startSession } from "../middleware/auth.js";
 import { strikeStatus, sweep } from "../services/rules.js";
+import { usualFor } from "../services/usual.js";
 import { ticketView } from "../services/views.js";
 
 const router = Router();
@@ -236,6 +237,7 @@ export async function me(req, res, next) {
     res.json({
       user: publicUser(user),
       strikes: await strikeStatus(pool, user, now),
+      usual: activeRows.length ? null : await usualFor(pool, user.id, now),
       activeTickets: await Promise.all(activeRows.map((r) => ticketView(pool, r.id, now))),
       pastTickets: await Promise.all(pastRows.map((r) => ticketView(pool, r.id, now))),
     });

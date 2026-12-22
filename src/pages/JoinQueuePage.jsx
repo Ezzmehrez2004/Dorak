@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { get, post } from "../api/api.js";
 import FormField from "../components/FormField.jsx";
+import { resting, useHours } from "../components/Hours.jsx";
 import Line from "../components/Line.jsx";
-import { LoadingState, Note } from "../components/States.jsx";
+import { EmptyState, LoadingState, Note } from "../components/States.jsx";
 import { FEATURES, POLL_MS, RULES } from "../config.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
@@ -26,6 +27,7 @@ export default function JoinQueuePage() {
   const navigate = useNavigate();
   const { user, loading: checking, refreshUser } = useAuth();
   const { t, lang, mins, pick, date, msg } = useLang();
+  const h = useHours();
   const { data: barber, loading, error, reload } = useApi(() => get("/api/barber", { id: barberId }), [barberId], { pollMs: POLL_MS });
   const me = useApi(() => get("/api/me"), [user?.id], { skip: user?.role !== "customer" });
 
@@ -49,6 +51,17 @@ export default function JoinQueuePage() {
 
   if (checking || (loading && !barber) || (me.loading && !me.data)) return <div className="container dk-page"><LoadingState /></div>;
   if (error && !barber) return <BarberProblem error={error} reload={reload} />;
+
+  const { shop } = barber;
+  if (!(atShop ? shop.open || shop.door : shop.open)) {
+    return (
+      <div className="container dk-page">
+        <EmptyState title={t("shopClosed", { shop: pick(shop, "name") })} message={h.opens(shop)}>
+          <Link to="/" className="btn btn-primary">{t("findBarber")}</Link>
+        </EmptyState>
+      </div>
+    );
+  }
 
   const guest = !user;
   const problems = { ...validateJoin(values, barber.services.map((s) => s.id)), ...(guest ? validateGuest(values) : {}) };
@@ -95,8 +108,10 @@ export default function JoinQueuePage() {
 
       <div className="dk-stage dk-stage--slim">
         <Line busy={barber.chairBusy} waiting={waiting + 1} you={place} className="dk-line--mid" />
-        <p className="dk-stage__say">{wait <= 0 ? t("waitNone") : t("waitIfJoin", { time: mins(wait) })}</p>
+        <p className="dk-stage__say">{resting(barber) ? h.breakText(barber.onBreak) : wait <= 0 ? t("waitNone") : t("waitIfJoin", { time: mins(wait) })}</p>
       </div>
+      {barber.onBreak && !resting(barber) && <Note kind="warn">{h.breakText(barber.onBreak)}. {t("breakCounted")}</Note>}
+      {shop.open && wait > shop.closesIn && <Note kind="warn">{t("afterClosing", { time: h.clock(shop.closesMin) })}</Note>}
       {barber.stale && <Note kind="warn">{t("staleWarning")}</Note>}
 
       <div ref={top}>

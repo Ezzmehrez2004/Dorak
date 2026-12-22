@@ -4,6 +4,7 @@ import { get, post } from "../api/api.js";
 import ActivityLog from "../components/ActivityLog.jsx";
 import Contact, { stageOf, wasTold } from "../components/Contact.jsx";
 import FormField from "../components/FormField.jsx";
+import { useHours } from "../components/Hours.jsx";
 import InstallCard from "../components/InstallCard.jsx";
 import Line from "../components/Line.jsx";
 import { ErrorState, LoadingState, Note } from "../components/States.jsx";
@@ -27,10 +28,12 @@ const remembered = () => {
  */
 export default function DashboardPage() {
   const { t, mins, pick, msg, num, list } = useLang();
+  const h = useHours();
   const queue = useApi(() => get("/api/queue"), [], { pollMs: OWNER_POLL_MS });
   const [barberId, setBarberId] = useState(remembered);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [pausing, setPausing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [told, setTold] = useState({});
 
@@ -47,6 +50,7 @@ export default function DashboardPage() {
     setBarberId(id);
     setNotice(null);
     setAdding(false);
+    setPausing(false);
     try {
       localStorage.setItem(KEY, String(id));
     } catch {
@@ -89,7 +93,11 @@ export default function DashboardPage() {
   // Who to message now: first in line, unless they're already in the shop.
   const upNext = waiting[0]?.phone && waiting[0].source === "web" ? waiting[0] : null;
 
-  const sat = chair ? Math.floor((Date.now() - chair.startedAt) / 60000) : 0;
+  // Minutes of real work: the server leaves breaks out.
+  const sat = chair ? Math.floor(chair.workedMs / 60000) : 0;
+  const { onBreak } = barber;
+  const late = onBreak?.until && Date.now() > onBreak.until;
+  const pause = async (minutes) => (await act("/api/queue/break", { barberId: barber.id, minutes }, () => t("breakStarted"))) && setPausing(false);
 
   return (
     <div className="container dk-page dk-owner">
@@ -110,23 +118,25 @@ export default function DashboardPage() {
 
       {queue.error && <Note kind="warn">{t("refreshError")}</Note>}
 
-      <section className="dk-now">
+      <section className={`dk-now${onBreak ? " dk-now--break" : ""}`}>
         <Line busy={!!chair} waiting={waiting.length} max={7} className="dk-line--big" />
         <div className="dk-now__who">
+          {onBreak && <p className="dk-now__pause">{late ? t("breakOver") : h.breakText(onBreak)}</p>}
           <p className="dk-now__label">{chair ? t("ownerNow") : t("ownerEmpty")}</p>
           {chair ? (
             <>
               <p className="dk-now__name"><bdi>{nameOf(chair)}</bdi></p>
               <p className="dk-now__meta">
                 {pick(chair, "serviceName")} <span>{sat < 1 ? t("ownerJustNow") : t("ownerSince", { time: mins(sat) })}</span>
+                {onBreak && <span className="dk-now__stopped">{t("clockStopped")}</span>}
               </p>
             </>
-          ) : (
+          ) : onBreak ? null : (
             <p className="dk-now__meta">{waiting.length ? t("ownerEmptyHint") : t("ownerEmptyNobody")}</p>
           )}
           {chair?.overdue && <p className="dk-now__late">{t("ownerOverdue")}</p>}
           {/* Only while they might still be on their way, so a stray tap can't interrupt a haircut. */}
-          {chair && sat < ARRIVING_MINUTES && (
+          {chair && !onBreak && sat < ARRIVING_MINUTES && (
             <div className="dk-now__tools">
               <Contact entry={chair} shop={shop} onContact={onContact} />
               {waiting.length > 0 && (
@@ -139,10 +149,17 @@ export default function DashboardPage() {
       </section>
 
       <div className="dk-acts">
+        {onBreak ? (
+          <button type="button" className="dk-act dk-act--next" disabled={busy} onClick={() => act("/api/queue/resume", { barberId: barber.id }, () => t("resumed"))}>
+            <strong>{t("resume")}</strong>
+            <span>{t(chair ? "resumeHintChair" : "resumeHint")}</span>
+          </button>
+        ) : (
         <button type="button" className="dk-act dk-act--next" disabled={busy || (!chair && !waiting.length)} onClick={() => next("served")}>
           <strong>{waiting.length ? t("next") : t("finish")}</strong>
           <span>{waiting.length ? t("nextIs", { name: nameOf(waiting[0]) }) : t("nextNobody")}</span>
         </button>
+        )}
         <button type="button" className="dk-act dk-act--add" disabled={busy} onClick={() => walkIn()}>
           <strong>+ {t("addWalkIn")}</strong>
           <span>{t("addWalkInHint")}</span>
@@ -160,7 +177,18 @@ export default function DashboardPage() {
 
       <div className="dk-split">
         <button type="button" className="btn btn-link" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t("addDetails")}</button>
+        {!onBreak && <button type="button" className="dk-later" aria-expanded={pausing} onClick={() => setPausing((p) => !p)}>{t("takeBreak")}</button>}
       </div>
+      {pausing && !onBreak && (
+        <div className="dk-panel">
+          <p className="dk-h3">{t("breakHowLong")}</p>
+          <div className="dk-mins">
+            {[10, 20, 30].map((m) => <button key={m} type="button" className="btn btn-outline-primary btn-lg" disabled={busy} onClick={() => pause(m)}>{mins(m)}</button>)}
+            <button type="button" className="btn btn-outline-primary btn-lg" disabled={busy} onClick={() => pause(null)}>{t("breakUnknown")}</button>
+          </div>
+          <p className="dk-muted mb-0">{t("breakHint")}</p>
+        </div>
+      )}
       {adding && <AddForm key={barber.id} services={barber.services} busy={busy} onAdd={async (extra) => (await walkIn(extra)) && setAdding(false)} />}
 
       <section>

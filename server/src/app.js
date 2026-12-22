@@ -17,6 +17,7 @@ import authRoutes, { manifestRoute, meRoute } from "./routes/auth.js";
 import browseRoutes from "./routes/browse.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import demoRoutes from "./routes/demo.js";
+import manageRoutes from "./routes/manage.js";
 import pushRoutes from "./routes/push.js";
 import reviewRoutes from "./routes/reviews.js";
 import ticketRoutes from "./routes/tickets.js";
@@ -38,6 +39,7 @@ export function createApp() {
       maxAge: 600,
     }),
   );
+  app.use("/api/manage/photo", express.json({ limit: "900kb" })); // a shrunk photo; everything else is tiny
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
   app.use(requireJson);
@@ -71,6 +73,7 @@ export function createApp() {
   app.use("/api/reviews", reviewRoutes);
   app.use("/api", ticketRoutes);
   app.use("/api", dashboardRoutes);
+  app.use("/api/manage", manageRoutes);
   app.use("/api/demo", demoRoutes);
 
   // Optional: serve the built React site (dist/) from this same server, so

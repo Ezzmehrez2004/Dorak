@@ -1,22 +1,27 @@
 import { useMemo, useState } from "react";
 import { get } from "../api/api.js";
 import BarberRow from "../components/BarberRow.jsx";
+import { bySoonest, canSit } from "../components/Hours.jsx";
 import InstallCard from "../components/InstallCard.jsx";
 import { Chair } from "../components/Line.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
+import UsualCard from "../components/UsualCard.jsx";
 import { POLL_MS } from "../config.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 const SORTS = {
-  wait: (a, b) => a.waitMinutes - b.waitMinutes || (b.rating ?? 0) - (a.rating ?? 0),
-  rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.waitMinutes - b.waitMinutes,
+  wait: (a, b) => bySoonest(a, b) || (b.rating ?? 0) - (a.rating ?? 0),
+  rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || bySoonest(a, b),
 };
 
 // Route "/": every barber's live wait, open to anyone.
 export default function HomePage() {
   const { t, num, mins, pick } = useLang();
   const { data: barbers, loading, error, reload } = useApi(() => get("/api/barbers"), [], { pollMs: POLL_MS });
+  const { user } = useAuth();
+  const me = useApi(() => get("/api/me"), [user?.id], { skip: user?.role !== "customer" });
   const [search, setSearch] = useState("");
   const [area, setArea] = useState("");
   const [sort, setSort] = useState("wait");
@@ -30,8 +35,10 @@ export default function HomePage() {
       .sort(SORTS[sort]);
   }, [barbers, search, area, sort]);
 
-  const free = barbers?.filter((b) => b.waitMinutes <= 0).length ?? 0;
-  const shortest = barbers?.length ? Math.min(...barbers.map((b) => b.waitMinutes)) : null;
+  const free = barbers?.filter(canSit).length ?? 0;
+  const waits = (barbers ?? []).filter((b) => b.shop.open && b.waitMinutes > 0).map((b) => b.waitMinutes);
+  const shortest = waits.length ? Math.min(...waits) : null;
+  const allClosed = !!barbers?.length && barbers.every((b) => !b.shop.open);
 
   return (
     <>
@@ -42,7 +49,9 @@ export default function HomePage() {
             <p className="dk-hero__lead">{t("homeLead")}</p>
             {barbers && (
               <p className="dk-hero__live">
-                {free === 1 && t("langName") === "عربي" ? (
+                {allClosed ? (
+                  t("allClosed")
+                ) : free === 1 && t("langName") === "عربي" ? (
                   <strong>{t("chairsFreeOne")}</strong>
                 ) : free ? (
                   <>
@@ -64,6 +73,7 @@ export default function HomePage() {
       </section>
 
       <div className="container dk-page">
+        <UsualCard me={me.data} />
         <form className="dk-find" role="search" onSubmit={(e) => e.preventDefault()}>
           <div className="dk-find__q">
             <label htmlFor="search" className="form-label">{t("searchLabel")}</label>

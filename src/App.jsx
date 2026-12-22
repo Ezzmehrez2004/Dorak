@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import NavBar, { TabBar } from "./components/NavBar.jsx";
+import OwnerArea from "./components/OwnerArea.jsx";
 import RequireAuth, { PublicOnly } from "./components/RequireAuth.jsx";
 import { useLang } from "./i18n/LangContext.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
@@ -9,12 +10,14 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import JoinQueuePage from "./pages/JoinQueuePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import ManagePage from "./pages/ManagePage.jsx";
 import MyTurnPage from "./pages/MyTurnPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OpenPage from "./pages/OpenPage.jsx";
 import QrPage from "./pages/QrPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
+import StatsPage from "./pages/StatsPage.jsx";
 
 // Scroll to the top whenever the route changes.
 function ScrollToTop() {
@@ -50,6 +53,10 @@ export default function App() {
           {/* Shop owners */}
           <Route path="/dashboard" element={<RequireAuth role="owner"><DashboardPage /></RequireAuth>} />
           <Route path="/dashboard/qr" element={<RequireAuth role="owner"><QrPage /></RequireAuth>} />
+          <Route element={<RequireAuth role="owner"><OwnerArea /></RequireAuth>}>
+            <Route path="/dashboard/manage" element={<ManagePage />} />
+            <Route path="/dashboard/stats" element={<StatsPage />} />
+          </Route>
           {/* Where a guest's iPhone home screen icon opens */}
           <Route path="/open" element={<OpenPage />} />
           <Route path="*" element={<NotFoundPage />} />

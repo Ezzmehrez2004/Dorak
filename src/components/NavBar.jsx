@@ -14,6 +14,8 @@ const LINKS = {
   owner: [
     { to: "/dashboard", label: "navQueue", end: true },
     { to: "/dashboard/qr", label: "navQr" },
+    { to: "/dashboard/manage", label: "navShop" },
+    { to: "/dashboard/stats", label: "navStats" },
   ],
 };
 

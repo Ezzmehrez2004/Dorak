@@ -32,6 +32,11 @@ The course version is in the history. The site is now being tried as a real prod
 - Who is in line is no longer shown to other customers.
 - **The barber messages customers himself.** Next to each customer are WhatsApp and call buttons. WhatsApp opens with the message written for their place in line, in the language they joined in; he taps Send. Dorak marks who he messaged (it can't see whether he pressed Send). Free, no API.
 - **Push back (أجّله)** moves a late customer down one place. Nobody is moved or removed automatically any more.
+- **Opening hours** (`shared/hours.js`, Cairo time, may run past midnight) show next to each address. Closed shops can't be joined from home; people at the door can join up to 2 hours before opening and after closing.
+- **Breaks:** the barber stops the clock, even mid-haircut. The break is added to everyone's wait and left out of the haircut's length.
+- **The owner's area** (`/dashboard/manage`, `/dashboard/stats`) is locked with a PIN, since the shop's phone stays with the barbers. Hours, address, barbers, services, prices, photos, password; and numbers for the shop and each barber. Setting the PIN takes the shop password; five wrong tries lock it for 15 minutes; it closes itself when left.
+- **Photos:** up to 6 for each barber, posted by the owner, shrunk in the browser (which also removes the location) and kept in the database.
+- **The usual (زي كل مرة):** a returning customer can rejoin the same barber and service in one tap, on the same phone or account.
 - **Installable:** the site can be added to a phone's home screen and opens like an app.
 - **Archived, not deleted** (`FEATURES` in `shared/rules.js`, set to `true` to bring back; their tests still run): `priority` (pay to go ahead), `push` (free browser notifications, `server/src/services/push.js` and `public/sw.js`), `autoMoveBack` (no answer in time moves you back).
 
@@ -53,7 +58,7 @@ Fair-queue rules, enforced by the server:
 
 ## Demo accounts
 
-Each shop owner has their own password: the shop name followed by `123`. The two customer demo accounts use `demo1234`. New customers can sign up on the site.
+**These passwords work on a developer's own computer only** (after `npm run db:seed`). The live site has private ones, because owners can now change their shop and post photos there. The two customer demo accounts are switched off on the live site.
 
 | Mobile number | Password | Account type | Use it to show |
 | --- | --- | --- | --- |
@@ -140,7 +145,7 @@ All settings live in environment variables; `server/.env.example` lists them wit
 | `TEST_DATABASE_URL` | Separate database for `npm test` (wiped by the tests) |
 | `DATABASE_SSL` | `true` for hosted databases that need SSL |
 | `JWT_SECRET` | Signs the session cookie |
-| `SESSION_HOURS` | Session length (default 8) |
+| `SESSION_HOURS` | Session length (default one year) |
 | `CORS_ORIGINS` | Frontend origins allowed to call the API with cookies, comma-separated |
 | `COOKIE_SAMESITE` | `lax` (frontend proxies `/api`) or `none` (frontend on another site, HTTPS only) |
 | `SMS_MODE` | `demo` shows the sign-up code on screen; `disabled` refuses sign-ups |
@@ -226,7 +231,7 @@ Evidence: `server/test/rules.test.js` and the concurrency tests in `server/test/
 
 ## Tests
 
-`npm test` runs 56 integration tests against a real PostgreSQL database (`node:test` + `supertest`). Each test starts from a fresh copy of the demo data. They also run on GitHub Actions on every push (`.github/workflows/test.yml`).
+`npm test` runs 110 integration tests against a real PostgreSQL database (`node:test` + `supertest`). Each test starts from a fresh copy of the demo data. They also run on GitHub Actions on every push (`.github/workflows/test.yml`).
 
 | File | Covers |
 | --- | --- |
@@ -235,6 +240,7 @@ Evidence: `server/test/rules.test.js` and the concurrency tests in `server/test/
 | `rules.test.js` | On-my-way, move back, automatic no-show, strikes from automatic no-shows, audit trail |
 | `dashboard.test.js` | Owner sees own shop only, can't touch other shops, allowed status moves, full visit to review to delete |
 | `security.test.js` | Headers, JSON-only POST, malformed and oversized bodies, SQL injection attempts, CORS allowlist |
+| `owner.test.js` | Opening hours, breaks, the PIN, shop settings, photos, numbers, the usual |
 | `deploy.test.js` | Demo reset (token required), demo-data migration matches `seed.js`, the Netlify Function wrapper |
 
 ## Acceptance demo (live demonstration)

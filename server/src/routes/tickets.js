@@ -8,6 +8,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { config } from "../config.js";
 import { FEATURES, RULES } from "../../../shared/rules.js";
+import { shopState } from "../../../shared/hours.js";
 import { priorityFee, waitForNewcomer, waitingPriorityCount } from "../../../shared/queue.js";
 import { normalizePhone, validateGuest, validateJoin } from "../../../shared/validation.js";
 import { pool, withTransaction } from "../db.js";
@@ -88,9 +89,12 @@ router.post("/queue/join", customerOrGuest, guestLimiter, async (req, res, next)
       // Everything below runs while holding this barber's lock, so the
       // priority cap and queue positions can't be raced.
       const barber = await lockBarber(client, barberId);
-      if (!barber) throw new ApiError(404, `No barber with id ${barberId}.`);
+      if (!barber?.active) throw new ApiError(404, `No barber with id ${barberId}.`);
+      const { rows: hours } = await client.query('SELECT opens_min AS "opensMin", closes_min AS "closesMin", days_off AS "daysOff" FROM shops WHERE id = $1', [barber.shop_id]);
+      const state = shopState(hours[0], now);
+      if (!(atShop ? state.door : state.open)) throw new ApiError(409, "The shop is closed right now.");
 
-      const services = await client.query("SELECT id FROM services WHERE barber_id = $1", [barberId]);
+      const services = await client.query("SELECT id FROM services WHERE barber_id = $1 AND active", [barberId]);
       assertValid({ ...(user ? {} : validateGuest(req.body)), ...validateJoin(req.body, services.rows.map((s) => s.id)) });
       user ||= await createGuest(client, req.body);
 

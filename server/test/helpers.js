@@ -10,15 +10,32 @@ export { pool };
 export const PASSWORD = "demo1234";
 
 // Fresh schema and demo data before each test, so tests don't depend on each other.
-export const resetDb = () => setupDatabase();
+// Shops never close, so the tests pass at any hour; hours have their own tests.
+export async function resetDb() {
+  await setupDatabase();
+  await pool.query("UPDATE shops SET opens_min = 0, closes_min = 1440, days_off = '{}'");
+}
 
 // A supertest agent keeps cookies between requests, like a browser.
 // Owners have their own passwords (shop name + 123); everyone else uses PASSWORD.
-export async function loginAs(phone, password = OWNER_PASSWORDS[phone] ?? PASSWORD) {
-  const agent = request.agent(app);
+export async function loginAs(phone, password = OWNER_PASSWORDS[phone] ?? PASSWORD, target = app) {
+  const agent = request.agent(target);
   const res = await agent.post("/api/auth/login").send({ phone, password });
   if (res.status !== 200) throw new Error(`login ${phone} failed: ${res.status} ${JSON.stringify(res.body)}`);
   return agent;
+}
+
+/*
+ * For many requests at once. supertest closes the server it starts for `app`
+ * after the first answer, cutting off the rest; one that's already listening stays up.
+ */
+export async function withServer(fn) {
+  const server = app.listen(0);
+  try {
+    return await fn(server);
+  } finally {
+    server.close();
+  }
 }
 
 let extra = 0;

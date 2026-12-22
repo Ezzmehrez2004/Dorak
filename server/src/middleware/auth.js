@@ -19,7 +19,7 @@ const cookieOptions = () => ({
 });
 
 export function startSession(res, user) {
-  const token = jwt.sign({ sub: String(user.id) }, config.jwtSecret, {
+  const token = jwt.sign({ sub: String(user.id), v: user.session_version ?? 0 }, config.jwtSecret, {
     algorithm: "HS256",
     expiresIn: `${config.sessionHours}h`,
   });
@@ -66,13 +66,13 @@ export async function loadUser(req, res, next) {
   if (payload.use) return next();
   try {
     const { rows } = await pool.query(
-      `SELECT u.id, u.role, u.name, u.phone, u.shop_id, u.verified,
+      `SELECT u.id, u.role, u.name, u.phone, u.shop_id, u.verified, u.session_version,
               s.name AS shop_name, s.area AS shop_area, s.name_ar AS shop_name_ar, s.area_ar AS shop_area_ar
          FROM users u LEFT JOIN shops s ON s.id = u.shop_id
         WHERE u.id = $1`,
       [Number(payload.sub)],
     );
-    req.user = rows[0] || null;
+    req.user = rows[0] && rows[0].session_version === (payload.v ?? 0) ? rows[0] : null; // an older version: the password changed since
     if (!req.user) endSession(res);
     next();
   } catch (err) {

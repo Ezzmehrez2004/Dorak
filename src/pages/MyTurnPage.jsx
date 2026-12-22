@@ -6,6 +6,7 @@ import { ChatIcon } from "../components/Icons.jsx";
 import ReviewForm from "../components/ReviewForm.jsx";
 import { EmptyState, ErrorState, LoadingState, Note } from "../components/States.jsx";
 import TicketCard from "../components/TicketCard.jsx";
+import UsualCard from "../components/UsualCard.jsx";
 import { FEATURES, POLL_MS } from "../config.js";
 import { useApi } from "../hooks/useApi.js";
 import { carryTurnToHomeScreen, isInstalled, isIos } from "../push.js";
@@ -35,6 +36,7 @@ function Current() {
   return (
     <>
       <h1 className="dk-h1">{t("turnTitle")}</h1>
+      <UsualCard me={me} />
       <NoTurn />
     </>
   );

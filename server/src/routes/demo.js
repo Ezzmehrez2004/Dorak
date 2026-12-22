@@ -46,6 +46,8 @@ router.post(
         );
         await seed(client);
         await client.query(await fs.readFile(new URL("../../../netlify/database/migrations/20261222120100_arabic_demo_names.sql", import.meta.url), "utf8"));
+        // seed.js uses passwords anyone can read; never bring those back online.
+        if (config.isProduction) await client.query(await fs.readFile(new URL("../../../netlify/database/migrations/20261222210100_private_passwords.sql", import.meta.url), "utf8"));
       });
       log.warn("Demo data reset", { reqId: req.id });
       res.json({ ok: true, message: "Demo data reloaded. Everyone has been logged out of their old tickets." });

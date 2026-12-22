@@ -26,10 +26,24 @@ export function orderQueue(entries) {
     .sort((a, b) => rank(a) - rank(b) || a.joinedAt - b.joinedAt);
 }
 
+/*
+ * How long the customer has really been worked on. A break stops the clock:
+ * finished breaks are in pausedMs, a running one freezes it where it started.
+ */
+export function chairTime(entry, now = Date.now()) {
+  const until = entry.breakStartedAt ? Math.max(entry.startedAt, Math.min(now, entry.breakStartedAt)) : now;
+  return Math.max(0, until - entry.startedAt - (entry.pausedMs || 0));
+}
+
+// Minutes left of a barber's break, 0 when it's over or he didn't say.
+export function breakLeft({ breakStartedAt, breakUntil }, now = Date.now()) {
+  return breakStartedAt && breakUntil ? Math.max(0, Math.ceil((breakUntil - now) / MIN)) : 0;
+}
+
 // Minutes this entry will still occupy the barber.
 export function remainingMinutes(entry, now = Date.now()) {
   if (entry.status === "in_chair" && entry.startedAt) {
-    const elapsed = (now - entry.startedAt) / MIN;
+    const elapsed = chairTime(entry, now) / MIN;
     return Math.max(5, Math.round(entry.duration - elapsed));
   }
   return entry.duration;
@@ -37,12 +51,14 @@ export function remainingMinutes(entry, now = Date.now()) {
 
 // True when the customer in the chair is well past the usual time.
 export function chairOverdue(entry, now = Date.now()) {
-  return entry.status === "in_chair" && !!entry.startedAt && now - entry.startedAt > (entry.duration + RULES.chairOverdueMinutes) * MIN;
+  return entry.status === "in_chair" && !!entry.startedAt && chairTime(entry, now) > (entry.duration + RULES.chairOverdueMinutes) * MIN;
 }
 
 // Wait for the entry at `index` in an ordered queue = time of everyone ahead.
 export function waitAtIndex(ordered, index, now = Date.now()) {
-  return ordered.slice(0, index).reduce((sum, e) => sum + remainingMinutes(e, now), 0);
+  if (index === 0 && ordered[0]?.status === "in_chair") return 0;
+  const pause = ordered.length ? breakLeft(ordered[0], now) : 0; // every entry carries its barber's break
+  return ordered.slice(0, index).reduce((sum, e) => sum + remainingMinutes(e, now), pause);
 }
 
 // Priority customers currently waiting in an ordered queue.

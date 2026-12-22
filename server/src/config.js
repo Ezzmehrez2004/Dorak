@@ -36,7 +36,7 @@ export const config = {
   databaseUrl: required(isTest ? "TEST_DATABASE_URL" : "DATABASE_URL"),
   databaseSsl: env.DATABASE_SSL === "true",
   jwtSecret,
-  sessionHours: Number(env.SESSION_HOURS) || 24 * 30, // a barber's phone must not log out mid-day
+  sessionHours: Number(env.SESSION_HOURS) || 24 * 365, // the shop's phone stays in, and guests are remembered between haircuts
   // Browser origins allowed to call the API with cookies (comma-separated).
   corsOrigins: (env.CORS_ORIGINS || "http://localhost:5173")
     .split(",")

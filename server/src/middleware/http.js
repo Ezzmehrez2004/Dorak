@@ -48,6 +48,7 @@ const PG_CONFLICTS = {
   one_active_ticket_per_user: "You already have an active ticket. Leave that queue first.",
   one_in_chair_per_barber: "Finish the customer in the chair before seating the next one.",
   reviews_queue_entry_id_key: "This visit already has a review.",
+  one_account_per_phone: "An account with this number already exists.",
   users_phone_key: "An account with this number already exists.",
 };
 

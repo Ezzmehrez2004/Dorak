@@ -43,6 +43,15 @@ export function validateGuest(values) {
   return errors;
 }
 
+export function validateNewPassword(value) {
+  const password = String(value ?? "");
+  if (!password) return "Choose a password.";
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (password.length > 72) return "Use 72 characters or fewer.";
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return "Include at least one letter and one number.";
+  return null;
+}
+
 export function validateRegister(values) {
   const errors = {};
   const name = String(values.name ?? "").trim();
@@ -54,9 +63,8 @@ export function validateRegister(values) {
   const phoneError = validatePhone(values.phone);
   if (phoneError) errors.phone = phoneError;
 
-  if (!password) errors.password = "Choose a password.";
-  else if (password.length < 8) errors.password = "Use at least 8 characters.";
-  else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) errors.password = "Include at least one letter and one number.";
+  const passwordError = validateNewPassword(password);
+  if (passwordError) errors.password = passwordError;
 
   if (!values.confirmPassword) errors.confirmPassword = "Type your password again.";
   else if (values.confirmPassword !== password) errors.confirmPassword = "Passwords don't match.";
