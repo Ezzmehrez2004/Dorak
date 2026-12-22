@@ -153,13 +153,31 @@ export async function applyConfirmationRules(client, barberId, now) {
  * and by the background timer in index.js.
  */
 export async function sweep(barberIds = null, now = Date.now()) {
-  let ids = barberIds;
-  if (!ids) {
-    const { rows } = await pool.query("SELECT id FROM barbers ORDER BY id");
-    ids = rows.map((r) => r.id);
-  }
+  // One read finds the barbers whose queue has something to change (usually
+  // none), so browsing doesn't lock every queue in turn. The rules decide
+  // again under the lock; this only has to never miss one.
+  const { rows: due } = await pool.query(
+    `SELECT DISTINCT barber_id AS id
+       FROM (SELECT *, ROW_NUMBER() OVER (
+                      PARTITION BY barber_id
+                      ORDER BY (status = 'in_chair') DESC, (type = 'priority') DESC, joined_at) - 1 AS ahead
+               FROM queue_entries
+              WHERE status IN ('waiting', 'in_chair') AND ($1::int[] IS NULL OR barber_id = ANY($1::int[]))) q
+      WHERE (status = 'in_chair' AND started_at < $2)
+         OR (status = 'waiting' AND joined_at < $3)
+         OR (status = 'waiting' AND confirmed_at IS NULL AND ahead <= $4
+             AND (confirm_requested_at IS NULL OR confirm_requested_at < $5))`,
+    [
+      barberIds,
+      new Date(now - RULES.chairLeftoverHours * 60 * MIN),
+      new Date(now - RULES.waitingLeftoverHours * 60 * MIN),
+      RULES.confirmWhenPeopleAhead,
+      new Date(now - RULES.confirmWindowMinutes * MIN),
+    ],
+  );
+  const ids = due.map((r) => r.id);
   let total = 0;
-  for (const barberId of [...ids].sort((a, b) => a - b)) {
+  for (const barberId of ids.sort((a, b) => a - b)) {
     total += await withTransaction(async (client) => {
       if (!(await lockBarber(client, barberId))) return 0;
       return applyConfirmationRules(client, barberId, now);
