@@ -14,7 +14,7 @@ export function qrPath(url) {
   return { size: n + 8, path };
 }
 
-// The sheet that hangs by the shop's door. Also shown on /about, without a shop's name.
+// The sheet that hangs by the shop's door. Also shown on /owners, without a shop's name.
 export default function Poster({ url, shopName }) {
   const { t } = useLang();
   const { size, path } = useMemo(() => qrPath(url), [url]);

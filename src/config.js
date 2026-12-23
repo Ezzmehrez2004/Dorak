@@ -15,7 +15,7 @@ export const OWNER_POLL_MS = 10000;
 export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 /*
- * For shop owners reading /about. OWNER_WHATSAPP is the number they message,
+ * For shop owners reading /owners. OWNER_WHATSAPP is the number they message,
  * with the country code and no plus sign (for example 201012345678). While it
  * is empty the button opens a direct message to INSTAGRAM (the page's name,
  * without the @), and with neither the page shows a placeholder. MONTHLY_PRICE (EGP) stays off the

@@ -489,6 +489,8 @@ legend.form-label { font-size: 1rem; }
 .dk-try__one .dk-person { color: #5f8c91; }
 .dk-try__one .dk-person--you { color: var(--bright); }
 .dk-try__screens { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.25rem; }
+.dk-try__screens--mine { grid-template-columns: 1fr; }
+.dk-try__screens--mine .dk-try__phone { min-height: 14rem; }
 .dk-try h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.6rem; }
 .dk-try__barber { display: grid; grid-template-rows: auto 1fr auto; }
 .dk-try__barber h3 { color: #c4dcdc; }
@@ -518,10 +520,9 @@ legend.form-label { font-size: 1rem; }
 .dk-about__steps p, .dk-about__asked dd, .dk-about__shop dd { margin: 0; color: var(--muted); max-width: 52ch; }
 .dk-about__asked { display: grid; gap: 1.5rem 3.5rem; margin: 3rem 0 0; }
 .dk-about__asked dt, .dk-about__shop dt { font-size: 1.1rem; font-weight: 800; }
-.dk-about__owners { background: var(--tint); }
-.dk-about__owners > .dk-about__part > h2 { margin-bottom: 0.5rem; }
-.dk-about__say { font-size: 1.25rem; max-width: 44ch; margin: 0 0 2rem; }
-.dk-about__owners dd { color: #35505a; }
+.dk-about__other { background: var(--tint); padding-block: 2.5rem; }
+.dk-about__other h2 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+.dk-about__other p { margin: 0 0 1rem; }
 .dk-about__shop { display: grid; gap: 2.5rem; }
 .dk-about__shop dl { margin: 0; display: grid; gap: 1.4rem; align-content: start; }
 .dk-about__shop figure { margin: 0; max-width: 19rem; }
@@ -530,8 +531,8 @@ legend.form-label { font-size: 1rem; }
 .dk-about__shop .dk-poster__how { font-size: 1.05rem; }
 .dk-about__shop .dk-poster__note { font-size: 0.95rem; }
 .dk-about__shop figcaption { margin-top: 0.6rem; }
-.dk-about__need { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 2px solid var(--ink); }
-.dk-about__need h3 { font-size: 1.4rem; font-weight: 800; }
+.dk-about__need { background: var(--tint); }
+.dk-about__need h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 0 0 0.5rem; }
 .dk-about__need p { margin: 0; max-width: 62ch; font-size: 1.1rem; }
 .dk-about__start { background: var(--stage); color: #fff; padding-block: 3.5rem; }
 .dk-about__start h2 { margin-bottom: 0.5rem; }

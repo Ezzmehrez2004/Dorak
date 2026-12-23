@@ -39,6 +39,7 @@ export default function HomePage() {
   const free = barbers?.filter(canSit).length ?? 0;
   const waits = (barbers ?? []).filter((b) => b.shop.open && b.waitMinutes > 0).map((b) => b.waitMinutes);
   const shortest = waits.length ? Math.min(...waits) : null;
+  const none = barbers?.length === 0; // no shop is on Dorak yet
   const allClosed = !!barbers?.length && barbers.every((b) => !b.shop.open);
 
   return (
@@ -69,39 +70,46 @@ export default function HomePage() {
             )}
           </div>
           {/* The chair is empty when somebody can sit in one right now. */}
-          <Chair busy={!!barbers && !free} className="dk-hero__chair" />
+          <Chair busy={!!barbers && !free && !none} className="dk-hero__chair" />
         </div>
       </section>
 
       <div className="container dk-page">
         <UsualCard me={me.data} />
-        <form className="dk-find" role="search" onSubmit={(e) => e.preventDefault()}>
-          <div className="dk-find__q">
-            <label htmlFor="search" className="form-label">{t("searchLabel")}</label>
-            <input id="search" type="search" className="form-control" placeholder={t("searchHint")} value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="area" className="form-label">{t("area")}</label>
-            <select id="area" className="form-select" value={area} onChange={(e) => setArea(e.target.value)}>
-              <option value="">{t("allAreas")}</option>
-              {areas.map((s) => (
-                <option key={s.area} value={s.area}>{pick(s, "area")}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="sort" className="form-label">{t("sort")}</label>
-            <select id="sort" className="form-select" value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="wait">{t("sortWait")}</option>
-              <option value="rating">{t("sortRating")}</option>
-            </select>
-          </div>
-        </form>
+        {!none && (
+          <form className="dk-find" role="search" onSubmit={(e) => e.preventDefault()}>
+            <div className="dk-find__q">
+              <label htmlFor="search" className="form-label">{t("searchLabel")}</label>
+              <input id="search" type="search" className="form-control" placeholder={t("searchHint")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="area" className="form-label">{t("area")}</label>
+              <select id="area" className="form-select" value={area} onChange={(e) => setArea(e.target.value)}>
+                <option value="">{t("allAreas")}</option>
+                {areas.map((s) => (
+                  <option key={s.area} value={s.area}>{pick(s, "area")}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="sort" className="form-label">{t("sort")}</label>
+              <select id="sort" className="form-select" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="wait">{t("sortWait")}</option>
+                <option value="rating">{t("sortRating")}</option>
+              </select>
+            </div>
+          </form>
+        )}
 
         {loading && !barbers && <LoadingState />}
         {error && !barbers && <ErrorState error={error} onRetry={reload} />}
         {error && barbers && <Note kind="warn">{t("refreshError")}</Note>}
-        {barbers &&
+        {none && (
+          <EmptyState title={t("shopsSoon")} message={t("shopsSoonHint")}>
+            <Link to="/about" className="btn btn-primary">{t("aboutHow")}</Link>
+          </EmptyState>
+        )}
+        {barbers && !none &&
           (visible.length ? (
             <ul className="dk-rows">
               {visible.map((b) => (
@@ -115,8 +123,8 @@ export default function HomePage() {
               </button>
             </EmptyState>
           ))}
-        {barbers && <InstallCard />}
-        <p className="dk-under"><Link to="/about#owners">{t("aboutOwnerLink")}</Link></p>
+        {barbers && !none && <InstallCard />}
+        <p className="dk-under"><Link to="/owners">{t("aboutOwnerLink")}</Link></p>
       </div>
     </>
   );

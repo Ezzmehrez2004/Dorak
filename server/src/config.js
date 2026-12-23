@@ -58,6 +58,9 @@ export const config = {
   logLevel: env.LOG_LEVEL || (isTest ? "silent" : "info"),
   // Demo sites only: enables POST /api/demo/reset (see routes/demo.js).
   demoResetToken,
+  // The made-up shops stay off the public list on a live site. Their logins, QR
+  // pages and barbers' pages still open, for showing Dorak to shop owners.
+  hideSampleShops: isProduction && env.SHOW_SAMPLE_SHOPS !== "true",
   // Folder of the built website to serve from this server (e.g. ../dist), or null.
   staticDir: env.STATIC_DIR || null,
 };

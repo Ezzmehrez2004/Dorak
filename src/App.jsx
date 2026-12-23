@@ -15,6 +15,7 @@ import ManagePage from "./pages/ManagePage.jsx";
 import MyTurnPage from "./pages/MyTurnPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OpenPage from "./pages/OpenPage.jsx";
+import OwnersPage from "./pages/OwnersPage.jsx";
 import QrPage from "./pages/QrPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -43,6 +44,7 @@ export default function App() {
           {/* Anyone: look around and join without an account */}
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/owners" element={<OwnersPage />} />
           <Route path="/s/:shopId" element={<ShopPage />} />
           <Route path="/barbers/:barberId" element={<BarberPage />} />
           <Route path="/barbers/:barberId/join" element={<JoinQueuePage />} />

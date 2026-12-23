@@ -9,14 +9,15 @@ const START = { chair: "demoP1", waiting: ["demoP2", "demoP3", "demoYou"], sent:
 const MOST = 6; // people waiting that fit on a phone
 
 /*
- * The line on /about, to try by hand: the visitor taps as the barber and one
- * customer's phone follows. It is made up and talks to no server, but it uses
+ * A line to try by hand. On /owners the visitor taps as the barber and one
+ * customer's phone follows; on /about (`mine`) that phone is the visitor's
+ * own, and the barber's message arrives by itself. It is made up and talks to no server, but it uses
  * the words and the rules of the real screens.
  */
-export default function TryLine() {
+export default function TryLine({ mine = false }) {
   const { t, lang, num, mins } = useLang();
   const [line, setLine] = useState(START);
-  const { chair, waiting, sent, done } = line;
+  const { chair, waiting, done } = line;
 
   const nameOf = (id) => (id.startsWith("walk") ? t("walkInCustomer") : t(id));
   const next = () =>
@@ -30,7 +31,8 @@ export default function TryLine() {
   const place = waiting.indexOf("demoYou"); // 0: next
   const near = place === 0;
   const seated = chair === "demoYou";
-  const message = WHATSAPP[lang].near.replace("{name}", t("demoYou")).replace("{shop}", t("demoShop")).replace("\n{link}", "");
+  const sent = mine || line.sent;
+  const message = WHATSAPP[lang].near.replace(mine ? " {name}" : "{name}", mine ? "" : t("demoYou")).replace("{shop}", t("demoShop")).replace("\n{link}", "");
 
   return (
     <div className="dk-try">
@@ -43,20 +45,22 @@ export default function TryLine() {
         ))}
       </div>
 
-      <div className="dk-try__screens">
-        <section className="dk-try__barber" aria-label={t("demoBarber")}>
-          <h3>{t("demoBarber")}</h3>
-          <button type="button" className="dk-act dk-act--next" onClick={next} disabled={!chair && !waiting.length}>
-            <strong>{waiting.length || !chair ? t("next") : t("finish")}</strong>
-            <span>{waiting.length ? t("nextIs", { name: nameOf(waiting[0]) }) : t("nextNobody")}</span>
-          </button>
-          <button type="button" className="dk-act dk-act--add" onClick={walkIn} disabled={waiting.length >= MOST}>
-            <strong>+ {t("addWalkIn")}</strong>
-          </button>
-        </section>
+      <div className={`dk-try__screens${mine ? " dk-try__screens--mine" : ""}`}>
+        {!mine && (
+          <section className="dk-try__barber" aria-label={t("demoBarber")}>
+            <h3>{t("demoBarber")}</h3>
+            <button type="button" className="dk-act dk-act--next" onClick={next} disabled={!chair && !waiting.length}>
+              <strong>{waiting.length || !chair ? t("next") : t("finish")}</strong>
+              <span>{waiting.length ? t("nextIs", { name: nameOf(waiting[0]) }) : t("nextNobody")}</span>
+            </button>
+            <button type="button" className="dk-act dk-act--add" onClick={walkIn} disabled={waiting.length >= MOST}>
+              <strong>+ {t("addWalkIn")}</strong>
+            </button>
+          </section>
+        )}
 
-        <section className="dk-try__phone" aria-label={t("demoCustomer")}>
-          <h3>{t("demoCustomer")}</h3>
+        <section className="dk-try__phone" aria-label={t(mine ? "minePhone" : "demoCustomer")}>
+          <h3>{t(mine ? "minePhone" : "demoCustomer")}</h3>
           <div aria-live="polite">
             {place > 0 && (
               <>
@@ -88,7 +92,14 @@ export default function TryLine() {
       </div>
 
       <div className="dk-try__foot">
-        {near ? (
+        {mine && !done && (
+          <button type="button" className="btn btn-lg dk-try__send" onClick={next}>
+            {t("mineTap")}
+          </button>
+        )}
+        {mine ? (
+          (near || line === START) && <p>{t(near ? "mineSent" : "mineHint")}</p>
+        ) : near ? (
           <>
             <p>{t(sent ? "demoSent" : "demoNear")}</p>
             {!sent && (
