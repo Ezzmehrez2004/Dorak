@@ -15,7 +15,7 @@ const CONTACT = OWNER_WHATSAPP ? "startBtn" : INSTAGRAM ? "startInstagram" : nul
 export default function OwnersPage() {
   const { t } = useLang();
   useTitle(t("ownersTab"));
-  const contactUrl = OWNER_WHATSAPP ? `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(t("startMessage"))}` : `https://ig.me/m/${INSTAGRAM}`;
+  const contactUrl = OWNER_WHATSAPP ? `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(t("startMessage"))}` : `https://www.instagram.com/${INSTAGRAM}/`;
   const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
 
   return (
