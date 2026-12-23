@@ -14,5 +14,14 @@ export const OWNER_POLL_MS = 10000;
  */
 export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
+/*
+ * For shop owners reading /about. OWNER_WHATSAPP is the number they message,
+ * with the country code and no plus sign (for example 201012345678); while it
+ * is empty the page shows a placeholder. MONTHLY_PRICE (EGP) stays off the
+ * page while it is null.
+ */
+export const OWNER_WHATSAPP = "";
+export const MONTHLY_PRICE = null;
+
 // Rule numbers are shared with the server so both always agree.
 export { FEATURES, RULES, VERIFY } from "../shared/rules.js";

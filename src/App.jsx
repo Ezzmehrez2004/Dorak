@@ -4,6 +4,7 @@ import NavBar, { TabBar } from "./components/NavBar.jsx";
 import OwnerArea from "./components/OwnerArea.jsx";
 import RequireAuth, { PublicOnly } from "./components/RequireAuth.jsx";
 import { useLang } from "./i18n/LangContext.jsx";
+import AboutPage from "./pages/AboutPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import BarberPage from "./pages/BarberPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
@@ -41,6 +42,7 @@ export default function App() {
         <Routes>
           {/* Anyone: look around and join without an account */}
           <Route path="/" element={<HomePage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/s/:shopId" element={<ShopPage />} />
           <Route path="/barbers/:barberId" element={<BarberPage />} />
           <Route path="/barbers/:barberId/join" element={<JoinQueuePage />} />

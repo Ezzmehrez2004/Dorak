@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { get } from "../api/api.js";
 import BarberRow from "../components/BarberRow.jsx";
 import { bySoonest, canSit } from "../components/Hours.jsx";
@@ -46,7 +47,7 @@ export default function HomePage() {
         <div className="container dk-hero__in">
           <div>
             <h1>{t("homeTitle")}</h1>
-            <p className="dk-hero__lead">{t("homeLead")}</p>
+            <p className="dk-hero__lead">{t("homeLead")} <Link to="/about">{t("aboutHow")}</Link></p>
             {barbers && (
               <p className="dk-hero__live">
                 {allClosed ? (
@@ -115,6 +116,7 @@ export default function HomePage() {
             </EmptyState>
           ))}
         {barbers && <InstallCard />}
+        <p className="dk-under"><Link to="/about#owners">{t("aboutOwnerLink")}</Link></p>
       </div>
     </>
   );
