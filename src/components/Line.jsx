@@ -18,7 +18,7 @@ export function Chair({ busy, you = false, className = "" }) {
   );
 }
 
-function Person({ you }) {
+export function Person({ you }) {
   return (
     <svg className={`dk-person${you ? " dk-person--you" : ""}`} viewBox="0 0 56 150" aria-hidden="true" focusable="false">
       <circle cx="28" cy="20" r="16" />
