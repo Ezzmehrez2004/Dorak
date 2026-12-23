@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { manifest } from "../../../shared/manifest.js";
 import { VERIFY } from "../../../shared/rules.js";
-import { normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
+import { latinDigits, normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
 import { config } from "../config.js";
 import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
@@ -169,7 +169,9 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       [phone],
     );
     const user = rows[0];
-    const ok = await bcrypt.compare(String(req.body.password), user ? user.password_hash : DUMMY_HASH);
+    const typed = String(req.body.password);
+    const hash = user ? user.password_hash : DUMMY_HASH;
+    const ok = (await bcrypt.compare(typed, hash)) || (/[٠-٩]/.test(typed) && (await bcrypt.compare(latinDigits(typed), hash)));
     if (!user || !ok) throw new ApiError(401, "The phone number or password is incorrect.");
     await req.rightTry();
     startSession(res, user);

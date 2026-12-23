@@ -148,6 +148,7 @@ export const STRINGS = {
 
     accountGuest: "إنت داخل من غير حساب. دورك محفوظ على الموبايل ده بس.",
     makeAccount: "اعمل حساب",
+    logoutFailed: "معرفناش نخرجك. اتأكد من النت وجرب تاني.",
     logoutGuest: "لو خرجت، مش هتعرف تشوف دورك تاني. تخرج؟",
     standing: "مواعيدك",
     standingGood: "تمام، مفيش ولا دور فاتك.",
@@ -516,6 +517,7 @@ export const STRINGS = {
 
     accountGuest: "You're using Dorak without an account. Your turn is saved on this phone only.",
     makeAccount: "Create an account",
+    logoutFailed: "We couldn't log you out. Check your connection and try again.",
     logoutGuest: "If you log out you can't get back to your turn. Log out?",
     standing: "Your record",
     standingGood: "All good, no missed turns.",

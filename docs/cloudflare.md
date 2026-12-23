@@ -16,6 +16,8 @@ npm test              # the server tests (run npm run server:install once first)
 
 `npx wrangler login`, then `npm run deploy:test`. This makes a separate site called `dorak-test`, with its own database and the three made-up shops, and prints its address and a private password for the demo accounts (kept in `backups/test-password.txt`). The password is used only when the site is first opened; run the same command again to update the code. To remove the test site and its data: `npx wrangler delete --name dorak-test`.
 
+To try the whole site in Chrome, as a barber and as customers: `npm install --no-save playwright-core`, then `node scripts/check-site.mjs https://<the test site>`.
+
 ## Put it online the first time
 
 1. Make a free account at cloudflare.com.

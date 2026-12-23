@@ -123,6 +123,12 @@ describe("login and sessions", () => {
     await pool.query("DELETE FROM rate_limits");
   });
 
+  test("login takes Arabic digits and +20", async () => {
+    for (const [phone, password] of [["٠١٠٠٠٠٠٠٠٠١", "demo١٢٣٤"], ["+20 100 000 0001", PASSWORD], ["00201000000001", PASSWORD]]) {
+      assert.equal((await request(app).post("/api/auth/login").send({ phone, password })).status, 200, phone);
+    }
+  });
+
   test("owner accounts get their shop, without customer data", async () => {
     const agent = await loginAs(OWNER_SHOP1);
     const me = await agent.get("/api/me");

@@ -10,10 +10,13 @@ export const EGYPT_MOBILE = /^01[0125]\d{8}$/;
 // Letters in any language (so Arabic names work), spaces, apostrophes, dots, hyphens.
 const NAME_PATTERN = /^[\p{L}][\p{L}\s'.-]*$/u;
 
+// Arabic keyboards type Arabic digits.
+export const latinDigits = (value) => String(value ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+
 export function normalizePhone(value) {
-  return String(value ?? "")
-    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)) // Arabic keyboards
-    .replace(/[\s-]/g, "");
+  return latinDigits(value)
+    .replace(/[\s\-\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "") // contacts paste invisible direction marks
+    .replace(/^(\+|00)20(?=1)/, "0"); // +20 10... is 010...
 }
 
 export function validatePhone(value) {

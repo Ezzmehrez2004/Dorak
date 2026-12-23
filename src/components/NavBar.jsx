@@ -33,7 +33,7 @@ export function useLogout() {
       await logout();
       navigate("/login", { replace: true });
     } catch {
-      /* offline: still logged in, the button works again */
+      window.alert(t("logoutFailed")); // still logged in, the button works again
     } finally {
       setBusy(false);
     }

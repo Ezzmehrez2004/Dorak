@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { homeFor, useAuth } from "../context/AuthContext.jsx";
+import { afterLoginPath, homeFor, useAuth } from "../context/AuthContext.jsx";
 import { ErrorState, LoadingState } from "./States.jsx";
 
 /*
@@ -21,7 +21,8 @@ export default function RequireAuth({ role, children }) {
 // A guest may still open both: to make an account, or to log in to one.
 export function PublicOnly({ allowGuest = false, children }) {
   const { user, loading } = useAuth();
+  const { state } = useLocation();
   if (loading) return <div className="container dk-page"><LoadingState /></div>;
-  if (user && !(allowGuest && user.guest)) return <Navigate to={homeFor(user)} replace />;
+  if (user && !(allowGuest && user.guest)) return <Navigate to={afterLoginPath(user, state?.from)} replace />;
   return children;
 }

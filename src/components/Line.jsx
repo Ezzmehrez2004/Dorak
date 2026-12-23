@@ -20,7 +20,7 @@ export function Chair({ busy, you = false, className = "" }) {
 
 export function Person({ you }) {
   return (
-    <svg className={`dk-person${you ? " dk-person--you" : ""}`} viewBox="0 0 56 150" aria-hidden="true" focusable="false">
+    <svg className={`dk-person${you ? " dk-person--you" : ""}`} viewBox="0 0 56 150" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
       <circle cx="28" cy="20" r="16" />
       <path d="M8 62Q8 44 28 44T48 62V146H8Z" />
     </svg>

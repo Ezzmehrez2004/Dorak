@@ -115,7 +115,7 @@ input[dir="ltr"].form-control { text-align: start; }
 .dk-chair__seat { fill: none; stroke: currentColor; stroke-width: 22; stroke-linejoin: round; }
 .dk-chair__person { color: var(--tile); }
 .dk-chair__person, .dk-person { fill: currentColor; }
-.dk-person { height: 72%; width: auto; flex: none; color: #8fb0b3; }
+.dk-person { height: 72%; width: auto; flex: 0 1 auto; min-width: 0; /* a long line shrinks to fit the phone */ color: #8fb0b3; }
 .dk-person--you { color: var(--tile); fill: currentColor; }
 .dk-line__more { font-weight: 800; line-height: 1; padding-block-end: 0.2em; }
 /* The chair opens toward the line: Arabic runs right to left, as in the logo. */
@@ -142,6 +142,7 @@ input[dir="ltr"].form-control { text-align: start; }
 @media (max-width: 575.98px) {
   .dk-hero__in { position: relative; padding-block: 1.5rem 1.75rem; }
   .dk-hero__chair { position: absolute; inset-inline-end: 0.75rem; bottom: 1.5rem; height: 6rem; }
+  [dir="ltr"] .dk-hero__chair { height: 3.75rem; } /* the English text above it is longer */
   .dk-hero__live { max-width: 60%; }
 }
 

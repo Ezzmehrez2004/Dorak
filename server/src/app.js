@@ -45,7 +45,7 @@ export function createApp() {
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
   app.use(requireJson);
-  app.use("/api", limitRequests(300, 60 * 1000));
+  app.use("/api", limitRequests(1000, 60 * 1000)); // one address can be a whole shop, or many phones on one mobile network
 
   // Health check for the hosting platform: also checks the database.
   app.get("/api/health", async (req, res, next) => {
