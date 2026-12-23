@@ -351,7 +351,8 @@ export const STRINGS = {
     startText: "ابعتلنا اسم المحل وعدد الحلاقين، وإحنا نجهّز الصفحة والأسعار والكود. أول شهر ببلاش.",
     startPrice: "بعد كده {n} جنيه في الشهر للمحل.",
     startBtn: "كلمنا على واتساب",
-    startMissing: "رقم الواتساب هيتحط هنا",
+    startInstagram: "ابعتلنا رسالة على إنستجرام",
+    startMissing: "زرار التواصل هيتحط هنا",
     startMessage: "أهلًا، عندي محل حلاقة وعايز أجرب دورك.\nاسم المحل: \nعدد الحلاقين: ",
 
     page404: "الصفحة دي مش موجودة",
@@ -710,7 +711,8 @@ export const STRINGS = {
     startText: "Send us the shop's name and how many barbers you have. We set up the page, the prices and the code. The first month is free.",
     startPrice: "After that it's {n} EGP a month for the shop.",
     startBtn: "Message us on WhatsApp",
-    startMissing: "The WhatsApp number goes here",
+    startInstagram: "Message us on Instagram",
+    startMissing: "The contact button goes here",
     startMessage: "Hi, I own a barbershop and I'd like to try Dorak.\nShop name: \nNumber of barbers: ",
 
     page404: "This page doesn't exist",

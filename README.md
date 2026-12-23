@@ -37,7 +37,7 @@ The course version is in the history. The site is now being tried as a real prod
 - **The owner's area** (`/dashboard/manage`, `/dashboard/stats`) is locked with a PIN, since the shop's phone stays with the barbers. Hours, address, barbers, services, prices, photos, password; and numbers for the shop and each barber. Setting the PIN takes the shop password; five wrong tries lock it for 15 minutes; it closes itself when left.
 - **Photos:** up to 6 for each barber, posted by the owner, shrunk in the browser (which also removes the location) and kept in the database.
 - **The usual (زي كل مرة):** a returning customer can rejoin the same barber and service in one tap, on the same phone or account.
-- **About page** (`/about`, owners from `/about#owners`): what Dorak does, with a made-up line to try. The WhatsApp number and price are set in `src/config.js`.
+- **About page** (`/about`, owners from `/about#owners`): what Dorak does, with a made-up line to try. The contact button (WhatsApp or Instagram) and price are set in `src/config.js`.
 - **Installable:** the site can be added to a phone's home screen and opens like an app.
 - **Archived, not deleted** (`FEATURES` in `shared/rules.js`, set to `true` to bring back; their tests still run): `priority` (pay to go ahead), `push` (free browser notifications, `server/src/services/push.js` and `public/sw.js`), `autoMoveBack` (no answer in time moves you back).
 

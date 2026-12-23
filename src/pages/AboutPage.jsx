@@ -4,7 +4,7 @@ import { ChatIcon } from "../components/Icons.jsx";
 import Line from "../components/Line.jsx";
 import Poster from "../components/Poster.jsx";
 import TryLine from "../components/TryLine.jsx";
-import { MONTHLY_PRICE, OWNER_WHATSAPP } from "../config.js";
+import { INSTAGRAM, MONTHLY_PRICE, OWNER_WHATSAPP } from "../config.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 const STEPS = [
@@ -15,10 +15,14 @@ const STEPS = [
 const QUESTIONS = ["Here", "Late", "Number", "Pay"];
 const FOR_OWNERS = ["own1", "own2", "own3", "own4", "own5", "own6"];
 
+// WhatsApp once there is a number, Instagram messages until then.
+const CONTACT = OWNER_WHATSAPP ? "startBtn" : INSTAGRAM ? "startInstagram" : null;
+
 // Route "/about": what Dorak is, for customers and (from #owners) for shop owners.
 export default function AboutPage() {
   const { t, lang } = useLang();
   const { hash } = useLocation();
+  const contactUrl = OWNER_WHATSAPP ? `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(t("startMessage"))}` : `https://ig.me/m/${INSTAGRAM}`;
   const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
 
   useEffect(() => {
@@ -108,9 +112,9 @@ export default function AboutPage() {
           <p>
             {t("startText")} {MONTHLY_PRICE && t("startPrice", { n: MONTHLY_PRICE })}
           </p>
-          {OWNER_WHATSAPP ? (
-            <a className="btn btn-lg dk-about__wa" href={`https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(t("startMessage"))}`} target="_blank" rel="noreferrer">
-              <ChatIcon /> {t("startBtn")}
+          {CONTACT ? (
+            <a className="btn btn-lg dk-about__wa" href={contactUrl} target="_blank" rel="noreferrer">
+              <ChatIcon /> {t(CONTACT)}
             </a>
           ) : (
             <p className="dk-about__missing">{t("startMissing")}</p>
