@@ -10,6 +10,7 @@ import UsualCard from "../components/UsualCard.jsx";
 import { FEATURES, POLL_MS } from "../config.js";
 import { useApi } from "../hooks/useApi.js";
 import { carryTurnToHomeScreen, isInstalled, isIos } from "../push.js";
+import { useHome } from "../hooks/useHome.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 // "/my-turn" opens your current turn; "/my-turn/:ticketId" is one turn, live.
@@ -19,10 +20,11 @@ export default function MyTurnPage() {
 }
 
 function NoTurn() {
+  const home = useHome();
   const { t } = useLang();
   return (
     <EmptyState title={t("noTurn")} message={t("noTurnHint")}>
-      <Link to="/" className="btn btn-primary">{t("findBarber")}</Link>
+      <Link to={home} className="btn btn-primary">{t("findBarber")}</Link>
     </EmptyState>
   );
 }

@@ -7,8 +7,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application", // every page address opens the app
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/shop/*"] // a shop's link: robots drawing a preview get its name from the API
   },
   "durable_objects": { "bindings": [{ "name": "DORAK", "class_name": "Dorak" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dorak"] }],

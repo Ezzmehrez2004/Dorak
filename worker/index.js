@@ -9,6 +9,7 @@
  */
 import { handleAsNodeRequest } from "cloudflare:node";
 import { DurableObject } from "cloudflare:workers";
+import { PREVIEW_BOTS } from "../shared/previewBots.js";
 
 const PORT = 8080;
 let server = null; // the Express app, shared if the object restarts in the same place
@@ -55,9 +56,13 @@ export class Dorak extends DurableObject {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    // People opening a shop's link get the page itself; only preview robots go on to the API.
+    if (!url.pathname.startsWith("/api/") && !PREVIEW_BOTS.test(request.headers.get("User-Agent") ?? "")) return env.ASSETS.fetch(request);
     // The visitor's real address, for the limits on tries. Whatever the visitor claims is replaced.
     const headers = new Headers(request.headers);
     headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "unknown");
+    headers.set("X-Forwarded-Proto", url.protocol.slice(0, -1));
     const id = env.DORAK.idFromName("dorak");
     return env.DORAK.get(id, { locationHint: "eeur" }).fetch(new Request(request, { headers }));
   },

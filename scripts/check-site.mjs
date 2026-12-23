@@ -61,7 +61,7 @@ const samy = await person();
 const omar = await person();
 const phone = () => `0115${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
 
-for (const path of ["/", "/about", "/owners", "/s/2", `/barbers/${RAMY}`, "/signup"]) {
+for (const path of ["/", "/about", "/owners", "/s/2", "/shop/2", `/barbers/${RAMY}`, "/signup"]) {
   await check(`page ${path} opens`, async () => {
     await samy.goto(site + path);
     await samy.waitForSelector("main h1");
@@ -92,6 +92,15 @@ await check("the barber's screen opens on Ramy, and his line is emptied", async 
   }
   if (await next.isEnabled()) throw new Error("the line didn't empty");
 });
+await check("undo takes back a customer added by mistake", async () => {
+  await barber.click(".dk-act--add");
+  await barber.click(".dk-undo__bar button");
+  await barber.waitForFunction(() => !document.querySelector(".dk-now__name") && !document.querySelector(".dk-waiting li"));
+});
+await check("WhatsApp's robot gets the shop's name for the link preview", async () => {
+  const html = await (await fetch(`${site}/shop/2`, { headers: { "User-Agent": "WhatsApp/2.24" } })).text();
+  if (!/og:title" content="احجز دورك في /.test(html)) throw new Error("no shop name in the preview");
+});
 await check("two customers book", async () => {
   await join(samy, "Samy Check", phone());
   await join(omar, "Omar Check", phone());
@@ -105,6 +114,12 @@ await check("Next seats the first, and the customer's phone shows it", async () 
   await barber.locator(".dk-now__name", { hasText: "Samy Check" }).waitFor();
   await samy.reload();
   await samy.waitForSelector(".dk-ticket .dk-chair .dk-person--you");
+});
+await check("undo puts the last Next back", async () => {
+  await barber.click(".dk-act--next");
+  await barber.locator(".dk-now__name", { hasText: "Omar Check" }).waitFor();
+  await barber.click(".dk-undo__bar button");
+  await barber.locator(".dk-now__name", { hasText: "Samy Check" }).waitFor();
 });
 await check("a customer leaves the line", async () => {
   await omar.click("button.dk-danger");

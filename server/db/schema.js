@@ -192,6 +192,31 @@ CREATE TABLE rate_limits (
 );
 `,
   ],
+  [
+    "0002_undo",
+    `
+-- The barber can take back his last tap: "undone" joins the list of actions.
+-- SQLite can't change a CHECK, so the table is made again and the rows copied.
+CREATE TABLE queue_events_new (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id       INTEGER NOT NULL REFERENCES queue_entries(id) ON DELETE CASCADE,
+  barber_id      INTEGER NOT NULL REFERENCES barbers(id) ON DELETE CASCADE,
+  actor          TEXT NOT NULL CHECK (actor IN ('customer', 'owner', 'system')),
+  actor_user_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action         TEXT NOT NULL CHECK (action IN (
+                   'joined', 'confirm_requested', 'confirmed', 'moved_back', 'auto_no_show',
+                   'left', 'seated', 'served', 'no_show', 'postponed', 'messaged', 'called', 'undone')),
+  details        TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(details)),
+  created_at     INTEGER NOT NULL DEFAULT ${NOW}
+);
+INSERT INTO queue_events_new (id, entry_id, barber_id, actor, actor_user_id, action, details, created_at)
+  SELECT id, entry_id, barber_id, actor, actor_user_id, action, details, created_at FROM queue_events ORDER BY id;
+DROP TABLE queue_events;
+ALTER TABLE queue_events_new RENAME TO queue_events;
+CREATE INDEX queue_events_entry_idx ON queue_events(entry_id, id);
+CREATE INDEX queue_events_barber_idx ON queue_events(barber_id, id DESC);
+`,
+  ],
 ];
 
 // In an order where every row's parents come first: for backups and wiping.

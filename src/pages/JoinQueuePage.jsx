@@ -8,6 +8,7 @@ import { EmptyState, LoadingState, Note } from "../components/States.jsx";
 import { FEATURES, POLL_MS, RULES } from "../config.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
+import { useHome } from "../hooks/useHome.js";
 import { useLang } from "../i18n/LangContext.jsx";
 import { validateGuest, validateJoin } from "../utils/validation.js";
 import { BarberProblem } from "./BarberPage.jsx";
@@ -25,6 +26,7 @@ export default function JoinQueuePage() {
   const [params] = useSearchParams();
   const atShop = params.get("here") === "1";
   const navigate = useNavigate();
+  const home = useHome();
   const { user, loading: checking, refreshUser } = useAuth();
   const { t, lang, mins, pick, date, msg } = useLang();
   const h = useHours();
@@ -57,7 +59,7 @@ export default function JoinQueuePage() {
     return (
       <div className="container dk-page">
         <EmptyState title={t("shopClosed", { shop: pick(shop, "name") })} message={h.opens(shop)}>
-          <Link to="/" className="btn btn-primary">{t("findBarber")}</Link>
+          <Link to={home} className="btn btn-primary">{t("findBarber")}</Link>
         </EmptyState>
       </div>
     );

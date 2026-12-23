@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { get, post } from "../api/api.js";
 import ActivityLog from "../components/ActivityLog.jsx";
@@ -14,6 +14,7 @@ import { useLang } from "../i18n/LangContext.jsx";
 
 const KEY = "dorak-barber";
 const ARRIVING_MINUTES = 10;
+const UNDO_SECONDS = 10;
 const remembered = () => {
   try {
     return Number(localStorage.getItem(KEY)) || null;
@@ -37,6 +38,12 @@ export default function DashboardPage() {
   const [pausing, setPausing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [told, setTold] = useState({});
+  const [undo, setUndo] = useState(null); // the last tap that can be taken back: { barberId, at, text }
+  useEffect(() => {
+    if (!undo) return undefined;
+    const timer = setTimeout(() => setUndo(null), UNDO_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   if (queue.loading && !queue.data) return <div className="container dk-page"><LoadingState /></div>;
   if (queue.error && !queue.data) return <div className="container dk-page"><ErrorState error={queue.error} onRetry={queue.reload} /></div>;
@@ -50,6 +57,7 @@ export default function DashboardPage() {
   const choose = (id) => {
     setBarberId(id);
     setNotice(null);
+    setUndo(null);
     setAdding(false);
     setPausing(false);
     try {
@@ -62,9 +70,12 @@ export default function DashboardPage() {
   const act = async (path, body, done) => {
     setBusy(true);
     setNotice(null);
+    setUndo(null);
     try {
       const result = await post(path, body);
-      setNotice({ kind: "good", text: done(result) });
+      // A tap that can be taken back says so in the bar at the top instead.
+      if (result.at) setUndo({ barberId: barber.id, at: result.at, text: done(result) });
+      else setNotice({ kind: "good", text: done(result) });
       return true;
     } catch (err) {
       setNotice({ kind: "bad", text: msg(err.message) });
@@ -81,6 +92,8 @@ export default function DashboardPage() {
     });
   const walkIn = (extra = {}) =>
     act("/api/queue/walk-in", { barberId: barber.id, ...extra }, (r) => (r.status === "in_chair" ? t("seated", { name: extra.name || t("walkInCustomer") }) : t("added")));
+
+  const takeBack = () => act("/api/queue/undo", { barberId: undo.barberId, at: undo.at }, () => t("undone"));
 
   // Show the mark at once; the server's copy arrives with the next refresh.
   const onContact = (e, kind) => setTold((m) => ({ ...m, [`${e.id}:${kind}`]: true }));
@@ -102,6 +115,14 @@ export default function DashboardPage() {
 
   return (
     <div className="container dk-page dk-owner">
+      <div className="dk-undo" role="status">
+        {undo && (
+          <div key={undo.at} className="dk-undo__bar" style={{ "--undo-time": `${UNDO_SECONDS}s` }}>
+            <span>{undo.text}</span>
+            <button type="button" disabled={busy} onClick={takeBack}>{t("undo")}</button>
+          </div>
+        )}
+      </div>
       <div className="dk-split">
         <h1 className="dk-h2 mb-0">{pick(shop, "name")}</h1>
         <span className="dk-muted">{t("ownerServed", { n: barber.servedToday })}</span>

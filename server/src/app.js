@@ -19,6 +19,7 @@ import browseRoutes from "./routes/browse.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import demoRoutes from "./routes/demo.js";
 import manageRoutes from "./routes/manage.js";
+import previewRoutes from "./routes/preview.js";
 import pushRoutes from "./routes/push.js";
 import reviewRoutes from "./routes/reviews.js";
 import ticketRoutes from "./routes/tickets.js";
@@ -57,6 +58,7 @@ export function createApp() {
     }
   });
 
+  app.use(previewRoutes);
   app.use(loadUser);
   app.use("/api/auth", authRoutes);
   app.get("/api/me", ...meRoute);

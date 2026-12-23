@@ -554,3 +554,15 @@ legend.form-label { font-size: 1rem; }
   .dk-about__top h2 { margin-top: 0; }
   .dk-try__line { --h: 10rem; }
 }
+
+/* Taking back the last tap: at the top, clear of the big buttons and WhatsApp. */
+.dk-undo__bar { position: fixed; top: calc(0.5rem + env(safe-area-inset-top)); inset-inline: 0.75rem; z-index: 30; max-width: 34rem; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.6rem; padding-inline: 1.1rem 0.6rem; border: 2px solid var(--ink); border-radius: 0.9rem; overflow: hidden; background: #fff; color: var(--ink); box-shadow: 0 8px 24px rgb(6 50 58 / 0.3); font-weight: 700; }
+.dk-undo__bar span { min-width: 0; overflow-wrap: anywhere; }
+.dk-undo__bar button { flex: none; min-height: 3rem; min-width: 6rem; padding: 0 1.25rem; border: 0; border-radius: 0.6rem; background: var(--ink); color: #fff; font: inherit; font-size: 1.15rem; font-weight: 800; }
+.dk-undo__bar::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: var(--tile); transform-origin: right; animation: dk-undo var(--undo-time) linear forwards; }
+[dir="ltr"] .dk-undo__bar::after { transform-origin: left; }
+@keyframes dk-undo { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .dk-undo__bar::after { display: none; } }
+
+.dk-link { margin-top: 2rem; }
+.dk-link__url { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }

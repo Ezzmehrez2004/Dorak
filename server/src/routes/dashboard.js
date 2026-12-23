@@ -132,7 +132,7 @@ router.post("/queue/update", owner, async (req, res, next) => {
       }
       await recordEvent(client, { entryId: id, barberId, actor: "owner", actorUserId: req.user.id, action, at: now });
       await applyConfirmationRules(client, barberId, now); // everyone behind moved up
-      return { id, status: req.body.status, customerName: maskName(entry.customer_name) };
+      return { id, status: req.body.status, customerName: maskName(entry.customer_name), at: now };
     });
     await notifyLine(found.rows[0].barber_id);
     res.json(result);
@@ -181,10 +181,71 @@ router.post("/queue/next", owner, async (req, res, next) => {
       const upNext = before.find((e) => e.status === "waiting") || null;
       if (upNext) await seat(client, req.user, barber.id, upNext.id, now);
       await applyConfirmationRules(client, barber.id, now); // everyone moved up: ask the new second in line
-      return { finishedId: current?.id ?? null, seatedId: upNext?.id ?? null };
+      return { finishedId: current?.id ?? null, seatedId: upNext?.id ?? null, at: now };
     });
     await notifyLine(Number(req.body.barberId));
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/*
+ * POST /api/queue/undo  { barberId, at }
+ * Takes back one tap on Next, New customer or Not here. `at` is the time that
+ * tap answered with: everything it changed carries exactly that time, so we
+ * can find it all and check that nothing has happened to it since.
+ */
+const UNDO_MS = 60 * 1000; // the button shows for 10 seconds; the rest is for slow phones
+router.post("/queue/undo", owner, async (req, res, next) => {
+  try {
+    const { at } = req.body;
+    if (!Number.isSafeInteger(at)) throw new ApiError(400, "Nothing to undo.");
+    const tooLate = new ApiError(409, "It's too late to undo that. The queue has changed.");
+    const now = Date.now();
+    if (at > now || now - at > UNDO_MS) throw tooLate;
+    const same = (value) => !!value && new Date(value).getTime() === at;
+
+    const barberId = await withTransaction(async (client) => {
+      const barber = await lockOwnBarber(client, req.user, req.body.barberId);
+      const { rows } = await client.query(
+        `SELECT ev.action, e.id, e.user_id, e.status, e.started_at, e.finished_at
+           FROM queue_events ev JOIN queue_entries e ON e.id = ev.entry_id
+          WHERE ev.barber_id = $1 AND ev.created_at = $2 AND ev.actor = 'owner' AND ev.action IN ('joined', 'seated', 'served', 'no_show')`,
+        [barber.id, new Date(at)],
+      );
+      const added = rows.find((r) => r.action === "joined");
+      const seated = rows.find((r) => r.action === "seated");
+      const finished = rows.find((r) => r.action === "served" || r.action === "no_show");
+      if (!rows.length) throw tooLate;
+      if (seated && !(seated.status === "in_chair" && same(seated.started_at))) throw tooLate;
+
+      if (added) {
+        // Never a real customer, so nothing of them stays, not even in the owner's numbers.
+        if (!seated && added.status !== "waiting") throw tooLate;
+        await client.query("DELETE FROM queue_entries WHERE id = $1", [added.id]);
+        return barber.id;
+      }
+      if (seated) await client.query("UPDATE queue_entries SET status = 'waiting', started_at = NULL, paused_ms = 0 WHERE id = $1", [seated.id]);
+      if (finished) {
+        if (finished.status !== finished.action || !same(finished.finished_at)) throw tooLate;
+        const back = finished.started_at ? "in_chair" : "waiting";
+        // Someone else sat down since, or this customer already joined another line.
+        const taken = await client.query(
+          `SELECT 1 FROM queue_entries WHERE (barber_id = $1 AND status = 'in_chair' AND $2 = 'in_chair')
+              OR (user_id = $3 AND status IN ('waiting', 'in_chair'))`,
+          [barber.id, back, finished.user_id],
+        );
+        if (taken.rowCount) throw tooLate;
+        await client.query("UPDATE queue_entries SET status = $2, finished_at = NULL WHERE id = $1", [finished.id, back]);
+      }
+      // Whoever that tap asked "are you coming?" is further back again.
+      await client.query("UPDATE queue_entries SET confirm_requested_at = NULL WHERE barber_id = $1 AND confirm_requested_at = $2 AND confirmed_at IS NULL", [barber.id, new Date(at)]);
+      await recordEvent(client, { entryId: (finished ?? seated).id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: "undone", at: now });
+      return barber.id;
+    });
+    await notifyLine(barberId);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -322,7 +383,7 @@ router.post("/queue/walk-in", owner, async (req, res, next) => {
       await recordEvent(client, { entryId: id, barberId: barber.id, actor: "owner", actorUserId: req.user.id, action: "joined", details: { type: "walk_in", source: "barber" }, at: now });
       const straightIn = !queue.length && !barber.break_started_at; // on a break, they wait
       if (straightIn) await seat(client, req.user, barber.id, id, now);
-      return { id, status: straightIn ? "in_chair" : "waiting" };
+      return { id, status: straightIn ? "in_chair" : "waiting", at: now };
     });
     res.status(201).json(result);
   } catch (err) {
