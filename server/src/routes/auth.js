@@ -9,11 +9,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { manifest } from "../../../shared/manifest.js";
 import { VERIFY } from "../../../shared/rules.js";
-import { normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
+import { latinDigits, normalizePhone, validateCode, validateLogin, validateRegister } from "../../../shared/validation.js";
 import { config } from "../config.js";
 import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
 import { endSession, guestFromHandoff, handoffToken, publicUser, requireUser, startSession } from "../middleware/auth.js";
+import { closeArea } from "../services/owner.js";
 import { strikeStatus, sweep } from "../services/rules.js";
 import { usualFor } from "../services/usual.js";
 import { ticketView } from "../services/views.js";
@@ -26,15 +27,17 @@ const BCRYPT_ROUNDS = config.isTest ? 4 : 12;
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
 
 // Brute-force protection: per IP address, on the endpoints that check secrets.
-const limiter = (max, minutes) =>
+// wrongOnly: a shop's phones share one address, and logging in properly must never lock them out.
+const limiter = (max, minutes, { wrongOnly = false } = {}) =>
   rateLimit({
     windowMs: minutes * MIN,
     limit: config.isTest ? 1000 : max,
+    skipSuccessfulRequests: wrongOnly,
     standardHeaders: "draft-7",
     legacyHeaders: false,
     handler: (req, res, next) => next(new ApiError(429, "Too many attempts. Wait a few minutes and try again.")),
   });
-const loginLimiter = limiter(10, 15);
+const loginLimiter = limiter(10, 15, { wrongOnly: true });
 const signupLimiter = limiter(20, 60);
 
 // Verification codes are stored as an HMAC, never in plain text.
@@ -175,7 +178,9 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       [phone],
     );
     const user = rows[0];
-    const ok = await bcrypt.compare(String(req.body.password), user ? user.password_hash : DUMMY_HASH);
+    const typed = String(req.body.password);
+    const hash = user ? user.password_hash : DUMMY_HASH;
+    const ok = (await bcrypt.compare(typed, hash)) || (/[٠-٩]/.test(typed) && (await bcrypt.compare(latinDigits(typed), hash)));
     if (!user || !ok) throw new ApiError(401, "The phone number or password is incorrect.");
     startSession(res, user);
     res.json(publicUser(user));
@@ -187,6 +192,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
 // POST /api/auth/logout
 router.post("/logout", (req, res) => {
   endSession(res);
+  closeArea(res); // the owner's PIN pages too
   res.json({ ok: true });
 });
 

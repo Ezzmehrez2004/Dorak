@@ -25,18 +25,16 @@ export function useLogout() {
   const { user, logout } = useAuth();
   const { t } = useLang();
   const navigate = useNavigate();
-  const home = useHome();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     if (user?.guest && !window.confirm(t("logoutGuest"))) return;
     setBusy(true);
     try {
-      const wasOwner = user?.role === "owner";
       await turnOffAlerts(); // the next person on this phone shouldn't get them
       await logout();
-      navigate(wasOwner ? "/login" : home, { replace: true });
+      navigate("/login", { replace: true });
     } catch {
-      /* offline: still logged in, the button works again */
+      window.alert(t("logoutFailed")); // still logged in, the button works again
     } finally {
       setBusy(false);
     }
@@ -67,7 +65,7 @@ export default function NavBar() {
         <div className="dk-top__side">
           <LangSwitch />
           {!loading &&
-            (user ? (
+            (user && !user.guest ? ( // a guest has nothing to log out of, but may be a barber wanting in
               <button type="button" className="dk-top__auth" onClick={run} disabled={busy}>
                 {t("logout")}
               </button>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import request from "supertest";
-import { app, CUSTOMER, loginAs, OWNER_SHOP1, pool, resetDb } from "./helpers.js";
+import { app, CUSTOMER, loginAs, OWNER_SHOP1, PASSWORD, pool, resetDb } from "./helpers.js";
 
 beforeEach(resetDb);
 after(() => pool.end());
@@ -112,6 +112,12 @@ describe("login and sessions", () => {
     assert.equal((await agent.get("/api/me")).status, 200);
     await agent.post("/api/auth/logout").send({});
     assert.equal((await agent.get("/api/me")).status, 401);
+  });
+
+  test("login takes Arabic digits and +20", async () => {
+    for (const [phone, password] of [["٠١٠٠٠٠٠٠٠٠١", "demo١٢٣٤"], ["+20 100 000 0001", PASSWORD], ["00201000000001", PASSWORD]]) {
+      assert.equal((await request(app).post("/api/auth/login").send({ phone, password })).status, 200, phone);
+    }
   });
 
   test("owner accounts get their shop, without customer data", async () => {

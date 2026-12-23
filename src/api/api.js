@@ -54,6 +54,10 @@ async function request(method, endpoint, payload) {
   }
 
   if (!response.ok) {
+    // The session ended, or someone logged in to another account in another tab.
+    if ((response.status === 401 || response.status === 403) && endpoint !== "/api/me" && !endpoint.startsWith("/api/auth/")) {
+      window.dispatchEvent(new Event("dorak:session"));
+    }
     const message = data?.error?.message || (response.status >= 500 ? OFFLINE_MESSAGE : `Request failed (${response.status}).`);
     throw new ApiError(response.status, message, data?.error?.fields || null);
   }

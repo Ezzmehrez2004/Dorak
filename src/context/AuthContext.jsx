@@ -57,6 +57,13 @@ export function AuthProvider({ children }) {
     return me.user;
   }, []);
 
+  // The server refused this session (see api.js): find out who is logged in now.
+  useEffect(() => {
+    const check = () => refreshUser().catch((err) => err.status === 401 && setUser(null));
+    window.addEventListener("dorak:session", check);
+    return () => window.removeEventListener("dorak:session", check);
+  }, [refreshUser]);
+
   const login = useCallback(async (values) => {
     const u = await post("/api/auth/login", values);
     setAuthError(null);

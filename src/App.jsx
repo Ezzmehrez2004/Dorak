@@ -51,7 +51,7 @@ export default function App() {
           <Route path="/shop/:shopId" element={<ShopPage />} />
           <Route path="/barbers/:barberId" element={<BarberPage />} />
           <Route path="/barbers/:barberId/join" element={<JoinQueuePage />} />
-          <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
+          <Route path="/login" element={<PublicOnly allowGuest><LoginPage /></PublicOnly>} />
           <Route path="/signup" element={<PublicOnly allowGuest><SignupPage /></PublicOnly>} />
           {/* Customers: with an account, or a guest on this phone */}
           <Route path="/my-turn" element={<RequireAuth role="customer"><MyTurnPage /></RequireAuth>} />
