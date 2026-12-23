@@ -27,7 +27,8 @@ The course version is in the history. The site is now being tried as a real prod
 - **Arabic first**, English as a switch at the top of every page and on the login page (`src/i18n/`).
 - **No login to look around or join.** Guests give a name and number; their turn is kept on that phone only, so typing someone's number never opens their account. Accounts are optional.
 - **The barber's screen** (`/dashboard`): "Next" finishes one customer and seats the next, "New customer" adds a walk-in with one tap.
-- **Shop QR code** (`/dashboard/qr`): a poster to print. It opens `/s/:shopId`, where people in the shop take a turn.
+- **Shop QR code** (`/dashboard/qr`): a poster to print. It opens `/s/:shopId`, where people in the shop take a turn. Under it is `/shop/:shopId`, the link to share with people at home; WhatsApp and the others show the shop's name in its preview (`server/src/routes/preview.js`).
+- **Undo:** for 10 seconds after Next, New customer or Not here, the barber can take it back (`POST /api/queue/undo`).
 - Waits are marked as unreliable when the barber hasn't updated the line, and lines left open overnight are cleared.
 - Who is in line is no longer shown to other customers.
 - **The barber messages customers himself.** Next to each customer are WhatsApp and call buttons. WhatsApp opens with the message written for their place in line, in the language they joined in; he taps Send. Dorak marks who he messaged (it can't see whether he pressed Send). Free, no API.

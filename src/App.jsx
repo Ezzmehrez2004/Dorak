@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import NavBar, { TabBar } from "./components/NavBar.jsx";
 import OwnerArea from "./components/OwnerArea.jsx";
 import RequireAuth, { PublicOnly } from "./components/RequireAuth.jsx";
+import { useKeepShop } from "./hooks/useHome.js";
 import { useLang } from "./i18n/LangContext.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
@@ -32,6 +33,7 @@ function ScrollToTop() {
 
 export default function App() {
   const { t } = useLang();
+  useKeepShop();
   return (
     <div className="dk-app">
       <a href="#main" className="visually-hidden-focusable dk-skip-link">
@@ -45,7 +47,8 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/owners" element={<OwnersPage />} />
-          <Route path="/s/:shopId" element={<ShopPage />} />
+          <Route path="/s/:shopId" element={<ShopPage here />} />
+          <Route path="/shop/:shopId" element={<ShopPage />} />
           <Route path="/barbers/:barberId" element={<BarberPage />} />
           <Route path="/barbers/:barberId/join" element={<JoinQueuePage />} />
           <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />

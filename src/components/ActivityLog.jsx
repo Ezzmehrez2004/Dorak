@@ -13,6 +13,7 @@ function eventText(e, t) {
     case "postponed": return t("evPostponed");
     case "messaged": return t("evMessaged");
     case "called": return t("evCalled");
+    case "undone": return t("evUndone");
     default: return t("evNoShow");
   }
 }

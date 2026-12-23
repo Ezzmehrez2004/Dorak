@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import Poster, { qrPath } from "../components/Poster.jsx";
+import ShopLink from "../components/ShopLink.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useLang } from "../i18n/LangContext.jsx";
 
 /*
  * Route "/dashboard/qr": the shop's own code on a poster ready to print.
  * It opens /s/:shopId, where customers take their turn. The code never
- * changes, so one print lasts.
+ * changes, so one print lasts. Under it, the link for people at home.
  */
 export default function QrPage() {
   const { user } = useAuth();
@@ -44,6 +45,7 @@ export default function QrPage() {
       </div>
       <Poster url={url} shopName={pick(user.shop, "name")} />
       <p className="dk-noprint text-center mt-3"><a href={url} target="_blank" rel="noreferrer">{t("qrTry")}</a></p>
+      <ShopLink url={`${window.location.origin}${base}/shop/${user.shop.id}`} shopName={pick(user.shop, "name")} />
     </div>
   );
 }

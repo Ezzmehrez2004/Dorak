@@ -4,6 +4,7 @@ import FormField from "../components/FormField.jsx";
 import { Note } from "../components/States.jsx";
 import { afterLoginPath, useAuth } from "../context/AuthContext.jsx";
 import { useForm } from "../hooks/useForm.js";
+import { useHome } from "../hooks/useHome.js";
 import { LangSwitch, useLang } from "../i18n/LangContext.jsx";
 import { validateLogin } from "../utils/validation.js";
 
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { t, msg } = useLang();
   const navigate = useNavigate();
+  const home = useHome();
   const { state } = useLocation();
   const form = useForm({ phone: "", password: "" }, validateLogin);
   const [show, setShow] = useState(false);
@@ -54,7 +56,7 @@ export default function LoginPage() {
         </div>
         <button type="submit" className="btn btn-primary btn-lg w-100" disabled={busy}>{busy ? t("loggingIn") : t("login")}</button>
       </form>
-      <p className="dk-under">{t("loginGuest")} <Link to="/">{t("findBarber")}</Link></p>
+      <p className="dk-under">{t("loginGuest")} <Link to={home}>{t("findBarber")}</Link></p>
       <p>{t("newHere")} <Link to="/signup" state={state}>{t("makeAccount")}</Link></p>
     </div>
   );

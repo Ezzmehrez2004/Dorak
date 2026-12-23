@@ -117,6 +117,7 @@ const EVENT_TEXT = {
   messaged: () => "Messaged on WhatsApp",
   called: () => "Called by phone",
   no_show: () => "Marked as no-show by the shop",
+  undone: () => "Put back: the shop undid its last tap",
 };
 
 export function eventView(row) {
