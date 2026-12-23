@@ -45,8 +45,13 @@ describe("walk-ins and Next", () => {
   test("Next with an empty line just frees the chair, and works from an empty chair", async () => {
     const owner = await loginAs(OWNER_SHOP2);
     const { id } = (await owner.post("/api/queue/walk-in").send({ barberId: 4 })).body;
-    assert.deepEqual((await owner.post("/api/queue/next").send({ barberId: 4, currentId: id })).body, { finishedId: id, seatedId: null });
-    assert.deepEqual((await owner.post("/api/queue/next").send({ barberId: 4, currentId: null })).body, { finishedId: null, seatedId: null });
+    const next = async (currentId) => {
+      const { at, ...rest } = (await owner.post("/api/queue/next").send({ barberId: 4, currentId })).body;
+      assert.ok(at);
+      return rest;
+    };
+    assert.deepEqual(await next(id), { finishedId: id, seatedId: null });
+    assert.deepEqual(await next(null), { finishedId: null, seatedId: null });
   });
 
   test("called but not there: recorded as a no-show", async () => {

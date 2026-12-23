@@ -7,7 +7,7 @@ import StarRating from "./StarRating.jsx";
 import Wait from "./Wait.jsx";
 
 // One barber: who, how long, and the line itself. The whole row is the link.
-export default function BarberRow({ barber, to, showShop = true, tag }) {
+export default function BarberRow({ barber, to, showShop = true, here = false, tag }) {
   const { t, pick, list } = useLang();
   const h = useHours();
   const waiting = barber.queueLength - (barber.chairBusy ? 1 : 0);
@@ -29,7 +29,7 @@ export default function BarberRow({ barber, to, showShop = true, tag }) {
       </div>
       <Line busy={barber.chairBusy} waiting={waiting} className="dk-row__line" />
       <div className="dk-row__wait">
-        {!barber.shop.open && !(showShop === false && barber.shop.door) ? (
+        {!barber.shop.open && !(here && barber.shop.door) ? (
           <span className="dk-wait dk-wait--off">{t("closedNow")}<span className="dk-wait__unit">{h.opens(barber.shop)}</span></span>
         ) : resting(barber) ? (
           <span className="dk-wait dk-wait--off">{t("breakShort")}</span>
@@ -41,7 +41,7 @@ export default function BarberRow({ barber, to, showShop = true, tag }) {
         )}
       </div>
       {(barber.photos.length > 0 || barber.reviewCount > 0) && (
-        <Link to={`/barbers/${barber.id}${showShop ? "" : "?here=1"}`} className="dk-row__more">
+        <Link to={`/barbers/${barber.id}${here ? "?here=1" : ""}`} className="dk-row__more">
           {barber.photos.slice(0, 3).map((id) => <img key={id} src={photoUrl(id)} alt="" loading="lazy" />)}
           <span>{t(!barber.photos.length ? "seeReviews" : barber.reviewCount ? "seeWork" : "seePhotos")}</span>
         </Link>

@@ -308,6 +308,11 @@ export const STRINGS = {
     colServed: "حلقوا", colNoShow: "محضروش", colCut: "متوسط الحلاقة",
     statsTruth: "الأرقام دي مظبوطة على قد ما الحلاقين بيدوسوا «التالي» في وقتها.",
 
+    undo: "رجّع", undone: "رجّعنا الدور زي ما كان.", evUndone: "اتراجع عن آخر دوسة",
+    shopHomeLead: "شوف الدور دلوقتي، واحجز مكانك قبل ما تنزل.",
+    linkTitle: "لينك للي في البيت", linkLead: "حطه على إنستجرام أو ابعته على واتساب. الزبون يشوف حلاقين محلك بس، ويحجز قبل ما ينزل. الكود اللي فوق للي واقف في المحل.",
+    linkCopy: "انسخ اللينك", linkCopied: "اتنسخ", linkShare: "ابعته لحد", linkText: "شوف الدور في {shop} واحجز مكانك:",
+
     qrTitle: "كود المحل",
     qrLead: "اطبعه وعلّقه جنب الباب. الزبون يصوّره بالكاميرا وياخد دوره.",
     qrPrint: "اطبع الورقة",
@@ -675,6 +680,11 @@ export const STRINGS = {
     colServed: "Served", colNoShow: "No-shows", colCut: "Average haircut",
     statsTruth: "These are as accurate as the barbers' taps on Next.",
 
+    undo: "Undo", undone: "The line is back as it was.", evUndone: "Undid the last tap",
+    shopHomeLead: "See the line now, and take your place before you leave home.",
+    linkTitle: "A link for people at home", linkLead: "Put it on Instagram or send it on WhatsApp. Customers see only your shop's barbers, and join before they leave home. The code above is for people already in the shop.",
+    linkCopy: "Copy the link", linkCopied: "Copied", linkShare: "Share it", linkText: "See the line at {shop} and take your place:",
+
     qrTitle: "Shop code",
     qrLead: "Print it and put it by the door. Customers scan it with their camera to join the line.",
     qrPrint: "Print the poster",
@@ -806,6 +816,8 @@ export const MESSAGES_AR = {
   "Log in to continue.": "ادخل الأول.",
   "Only waiting tickets can be confirmed.": "الدور ده مش في الانتظار.",
   "Only waiting tickets can be cancelled.": "الدور ده مش في الانتظار.",
+  "Nothing to undo.": "مفيش حاجة ترجع.",
+  "It's too late to undo that. The queue has changed.": "مينفعش ترجع دلوقتي، الدور اتغير.",
   "The queue just changed. Check it and tap again.": "الدور لسه متغير حالاً. بص عليه ودوس تاني.",
   "Priority is full right now. Join as walk-in.": "الأولوية كاملة. اختار دور عادي.",
   "Walk-in is paused on your account. Choose priority.": "الدور العادي واقف عندك. اختار أولوية.",

@@ -10,15 +10,17 @@ import Wait from "../components/Wait.jsx";
 import { POLL_MS } from "../config.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
+import { useHome } from "../hooks/useHome.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 export function BarberProblem({ error, reload }) {
   const { t } = useLang();
+  const home = useHome();
   return (
     <div className="container dk-page">
       {error.status === 404 || error.status === 400 ? (
         <EmptyState title={t("notFoundBarber")}>
-          <Link to="/" className="btn btn-primary">{t("findBarber")}</Link>
+          <Link to={home} className="btn btn-primary">{t("findBarber")}</Link>
         </EmptyState>
       ) : (
         <ErrorState error={error} onRetry={reload} />
