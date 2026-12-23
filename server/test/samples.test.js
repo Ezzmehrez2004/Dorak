@@ -1,4 +1,4 @@
-// The made-up shops on a live site: off the public list, but still usable by whoever has the link or login.
+// HIDE_SAMPLE_SHOPS takes the made-up shops off the public list; whoever has the link or login can still use them.
 import assert from "node:assert/strict";
 import { after, afterEach, beforeEach, describe, test } from "node:test";
 import request from "supertest";
@@ -14,7 +14,7 @@ afterEach(() => {
 });
 after(() => pool.end());
 
-describe("made-up shops on a live site", () => {
+describe("made-up shops, hidden", () => {
   test("customers don't see them; a real shop is listed", async () => {
     assert.deepEqual((await request(app).get("/api/barbers")).body, []);
     assert.deepEqual((await request(app).get("/api/shops")).body, []);
