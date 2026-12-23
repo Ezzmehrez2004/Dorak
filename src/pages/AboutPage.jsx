@@ -12,6 +12,7 @@ const STEPS = [
 const QUESTIONS = ["Here", "Late", "Number", "Pay"];
 
 // Route "/about": what Dorak is, for customers. Shop owners have /owners.
+// No button to the barber list while the shops on it are made up.
 export default function AboutPage() {
   const { t } = useLang();
   useTitle(t("aboutTab"));
@@ -22,9 +23,6 @@ export default function AboutPage() {
           <div>
             <h1>{t("aboutTitle")}</h1>
             <p className="dk-about__lead">{t("aboutLead")}</p>
-            <p className="dk-about__jump">
-              <Link to="/">{t("findBarber")}</Link>
-            </p>
           </div>
           <div>
             <h2>{t("mineTitle")}</h2>
@@ -44,7 +42,6 @@ export default function AboutPage() {
             </li>
           ))}
         </ol>
-        <Link to="/" className="btn btn-primary btn-lg">{t("findBarber")}</Link>
         <dl className="dk-about__asked">
           {QUESTIONS.map((q) => (
             <div key={q}>

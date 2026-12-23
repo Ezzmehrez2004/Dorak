@@ -16,7 +16,7 @@ export default function OwnersPage() {
   const { t } = useLang();
   useTitle(t("ownersTab"));
   const contactUrl = OWNER_WHATSAPP ? `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(t("startMessage"))}` : `https://www.instagram.com/${INSTAGRAM}/`;
-  const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
+  const example = `${window.location.origin}${import.meta.env.BASE_URL}about`; // what the example poster opens
 
   return (
     <div className="dk-about">
@@ -49,7 +49,7 @@ export default function OwnersPage() {
             ))}
           </dl>
           <figure>
-            <Poster url={site} />
+            <Poster url={example} />
             <figcaption>{t("posterCaption")}</figcaption>
           </figure>
         </div>
