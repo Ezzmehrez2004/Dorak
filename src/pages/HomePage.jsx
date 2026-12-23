@@ -70,7 +70,7 @@ export default function HomePage() {
             )}
           </div>
           {/* The chair is empty when somebody can sit in one right now. */}
-          <Chair busy={!!barbers && !free && !none} className="dk-hero__chair" />
+          {!none && <Chair busy={!!barbers && !free} className="dk-hero__chair" />}
         </div>
       </section>
 
