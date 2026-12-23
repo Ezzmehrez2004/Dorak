@@ -25,10 +25,11 @@ const settings = process.argv.includes("--settings");
 if (settings && !/^https?:\/\/(localhost|dorak-test\.)/.test(site)) throw new Error("--settings is only for the test site.");
 
 const browser = await chromium.launch(process.env.CHECK_BROWSER ? { executablePath: process.env.CHECK_BROWSER } : { channel: "chrome" });
+const proxy = process.env.CHECK_PROXY ? { server: process.env.CHECK_PROXY } : undefined; // for machines that reach the internet through one
 let failed = 0;
 const problems = [];
 async function person() {
-  const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const context = await browser.newContext({ proxy, viewport: { width: 390, height: 800 } });
   context.setDefaultTimeout(15000);
   const page = await context.newPage();
   page.on("dialog", (d) => d.accept());
