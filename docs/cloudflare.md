@@ -12,6 +12,10 @@ npm run cf:dev        # http://localhost:8787, with demo data
 npm test              # the server tests (run npm run server:install once first)
 ```
 
+## Put a test copy online
+
+`npx wrangler login`, then `npm run deploy:test`. This makes a separate site called `dorak-test`, with its own database and the three made-up shops, and prints its address and a private password for the demo accounts (kept in `backups/test-password.txt`). The password is used only when the site is first opened; run the same command again to update the code. To remove the test site and its data: `npx wrangler delete --name dorak-test`.
+
 ## Put it online the first time
 
 1. Make a free account at cloudflare.com.

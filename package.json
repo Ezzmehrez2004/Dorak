@@ -17,6 +17,7 @@
     "test": "npm --prefix server test",
     "cf:dev": "vite build && wrangler dev --var DEMO_DATA:true --var NODE_ENV:development",
     "deploy": "vite build && wrangler deploy",
+    "deploy:test": "vite build && node scripts/deploy-test.mjs",
     "backup": "node scripts/backup.mjs"
   },
   "dependencies": {

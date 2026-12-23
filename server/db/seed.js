@@ -49,11 +49,12 @@ const serviceTemplates = [
 
 // `client` only needs query(text, params). Tables must be empty.
 // `rounds`: how slow the password hashes are; the tests use quick ones.
-export async function seed(client, now = Date.now(), { rounds = 10 } = {}) {
+// `password`: one private password for every account, for a demo site others can open.
+export async function seed(client, now = Date.now(), { rounds = 10, password = null } = {}) {
   const at = (minutesAgo) => new Date(now - minutesAgo * MIN);
-  const hash = await bcrypt.hash(DEMO_PASSWORD, rounds);
+  const hash = await bcrypt.hash(password || DEMO_PASSWORD, rounds);
   const hashFor = async (role, phone) =>
-    role === "owner" && OWNER_PASSWORDS[phone] ? bcrypt.hash(OWNER_PASSWORDS[phone], rounds) : hash;
+    !password && role === "owner" && OWNER_PASSWORDS[phone] ? bcrypt.hash(OWNER_PASSWORDS[phone], rounds) : hash;
 
   for (const s of shops) await client.query("INSERT INTO shops (name, area, address, name_ar, area_ar, address_ar, opens_min, closes_min) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", s);
   for (const [role, shopId, name, phone] of users) {

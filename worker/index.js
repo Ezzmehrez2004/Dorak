@@ -43,7 +43,7 @@ export class Dorak extends DurableObject {
     const applied = await migrate();
     if (applied.includes("0001_tables") && this.env.DEMO_DATA === "true") {
       const { seed } = await import("../server/db/seed.js");
-      await withTransaction((client) => seed(client));
+      await withTransaction((client) => seed(client, Date.now(), { password: this.env.DEMO_PASSWORD }));
     }
     server ??= createApp().listen(PORT);
   }
