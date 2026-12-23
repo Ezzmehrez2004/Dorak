@@ -1,5 +1,6 @@
 // Public browsing for logged-in users: shops, barbers with live waits, one barber's profile.
 import { Router } from "express";
+import { config } from "../config.js";
 import { pool, shared } from "../db.js";
 import { ApiError, requireId } from "../errors.js";
 import { sweep } from "../services/rules.js";
@@ -17,12 +18,21 @@ const reviewView = (r) => ({
   createdAt: new Date(r.created_at).getTime(),
 });
 
+// The made-up shops, known by the invented numbers of their owners (db/seed.js).
+const SAMPLE_OWNERS = ["01000000011", "01000000012", "01000000013"];
+async function hiddenShops() {
+  if (!config.hideSampleShops) return new Set();
+  const { rows } = await pool.query("SELECT shop_id FROM users WHERE role = 'owner' AND phone IN ($1, $2, $3)", SAMPLE_OWNERS);
+  return new Set(rows.map((r) => r.shop_id));
+}
+
 // GET /api/shops
 router.get("/shops", async (req, res, next) => {
   try {
     const { rows } = await pool.query(`SELECT id, name, area, address, name_ar AS "nameAr", area_ar AS "areaAr",
               address_ar AS "addressAr", opens_min AS "opensMin", closes_min AS "closesMin", days_off AS "daysOff" FROM shops ORDER BY id`);
-    res.json(rows);
+    const hidden = await hiddenShops();
+    res.json(rows.filter((s) => !hidden.has(s.id)));
   } catch (err) {
     next(err);
   }
@@ -32,13 +42,13 @@ router.get("/shops", async (req, res, next) => {
 router.get("/barbers", async (req, res, next) => {
   try {
     const shopId = req.query.shopId ? requireId(req.query.shopId, "Shop id") : null;
-    res.json(
-      await shared(`barbers:${shopId}`, 20, async () => {
-        const now = Date.now();
-        await sweep(null, now);
-        return (await barberSummaries(pool, { shopId }, now)).map((b) => b.summary);
-      }),
-    );
+    const list = await shared(`barbers:${shopId}`, 20, async () => {
+      const now = Date.now();
+      await sweep(null, now);
+      return (await barberSummaries(pool, { shopId }, now)).map((b) => b.summary);
+    });
+    const hidden = shopId ? new Set() : await hiddenShops(); // a shop's own page always opens
+    res.json(list.filter((b) => !hidden.has(b.shopId)));
   } catch (err) {
     next(err);
   }

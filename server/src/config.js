@@ -60,6 +60,9 @@ export const config = {
   demoResetToken,
   // Enables copying the whole database out and in (see routes/admin.js).
   adminToken,
+  // The made-up shops are listed, for trying things out. "true" takes them off
+  // the public list; their logins, QR pages and barbers' pages still open.
+  hideSampleShops: env.HIDE_SAMPLE_SHOPS === "true",
   // Folder of the built website to serve from this server (e.g. ../dist), or null.
   staticDir: env.STATIC_DIR || null,
 };
