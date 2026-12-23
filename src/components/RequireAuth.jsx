@@ -18,7 +18,7 @@ export default function RequireAuth({ role, children }) {
 }
 
 // For /login and /signup: someone already logged in goes to their home page.
-// A guest may still open sign-up, to turn into an account.
+// A guest may still open both: to make an account, or to log in to one.
 export function PublicOnly({ allowGuest = false, children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="container dk-page"><LoadingState /></div>;

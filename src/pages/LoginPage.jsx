@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { get } from "../api/api.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import FormField from "../components/FormField.jsx";
 import { Note } from "../components/States.jsx";
 import { afterLoginPath, useAuth } from "../context/AuthContext.jsx";
+import { useApi } from "../hooks/useApi.js";
 import { useForm } from "../hooks/useForm.js";
 import { LangSwitch, useLang } from "../i18n/LangContext.jsx";
 import { validateLogin } from "../utils/validation.js";
@@ -11,7 +13,9 @@ const idFor = (f) => `login-${f}`;
 
 // Route "/login": pick a language, then log in. Owners land on their queue.
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
+  // A guest's turn is kept by this browser only, and logging in takes its place.
+  const { data: me } = useApi(() => get("/api/me"), [], { skip: !user?.guest });
   const { t, msg } = useLang();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -41,6 +45,7 @@ export default function LoginPage() {
       <h1 className="dk-h1">{t("loginTitle")}</h1>
       <p className="dk-lead">{t("loginLead")}</p>
       <form className="dk-panel" onSubmit={submit} noValidate>
+        {me?.activeTickets?.length > 0 && <Note kind="warn">{t("loginHasTurn")}</Note>}
         {error && <Note kind="bad">{msg(error)}</Note>}
         <FormField id={idFor("phone")} label={t("mobile")} error={form.errorFor("phone")}>
           <input type="tel" inputMode="tel" autoComplete="username" dir="ltr" className="form-control" value={form.values.phone} onChange={form.change("phone")} onBlur={form.blur("phone")} />

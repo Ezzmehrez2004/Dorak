@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import request from "supertest";
-import { app, CUSTOMER, loginAs, OWNER_SHOP1, pool, resetDb } from "./helpers.js";
+import { app, CUSTOMER, loginAs, OWNER_SHOP1, PASSWORD, pool, resetDb } from "./helpers.js";
 
 beforeEach(resetDb);
 after(() => pool.end());
@@ -112,6 +112,15 @@ describe("login and sessions", () => {
     assert.equal((await agent.get("/api/me")).status, 200);
     await agent.post("/api/auth/logout").send({});
     assert.equal((await agent.get("/api/me")).status, 401);
+  });
+
+  test("logging in properly never locks the shop out; wrong passwords do", async () => {
+    await pool.query("DELETE FROM rate_limits");
+    const login = (password) => request(app).post("/api/auth/login").set("X-Test-Limits", "1").send({ phone: CUSTOMER, password });
+    for (let i = 0; i < 15; i++) assert.equal((await login(PASSWORD)).status, 200);
+    for (let i = 0; i < 10; i++) assert.equal((await login("wrong-password1")).status, 401);
+    assert.equal((await login(PASSWORD)).status, 429);
+    await pool.query("DELETE FROM rate_limits");
   });
 
   test("owner accounts get their shop, without customer data", async () => {

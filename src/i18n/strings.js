@@ -173,6 +173,7 @@ export const STRINGS = {
 
     loginTitle: "دخول",
     loginLead: "لأصحاب المحلات والزباين اللي عندهم حساب.",
+    loginHasTurn: "عندك دور دلوقتي على الجهاز ده. لو دخلت بحساب، مش هتعرف تشوفه هنا تاني.",
     loginGuest: "عايز تحجز دور؟ مش محتاج حساب.",
     password: "كلمة السر",
     showPassword: "وريني كلمة السر",
@@ -494,6 +495,7 @@ export const STRINGS = {
 
     loginTitle: "Log in",
     loginLead: "For shop owners, and customers with an account.",
+    loginHasTurn: "You have a turn on this device. If you log in to an account, you won't be able to see it here anymore.",
     loginGuest: "Just want to join a line? You don't need an account.",
     password: "Password",
     showPassword: "Show password",

@@ -14,6 +14,7 @@ import { pool, withTransaction } from "../db.js";
 import { ApiError, assertValid, requireId } from "../errors.js";
 import { endSession, guestFromHandoff, handoffToken, publicUser, requireUser, startSession } from "../middleware/auth.js";
 import { limitTries } from "../middleware/limit.js";
+import { closeArea } from "../services/owner.js";
 import { strikeStatus, sweep } from "../services/rules.js";
 import { usualFor } from "../services/usual.js";
 import { ticketView } from "../services/views.js";
@@ -149,6 +150,7 @@ router.post("/verify", loginLimiter, async (req, res, next) => {
         code: left > 0 ? `Wrong code. ${left} ${left === 1 ? "try" : "tries"} left.` : 'Too many tries. Select "Send a new code".',
       });
     }
+    await req.rightTry();
     startSession(res, user);
     res.status(201).json(publicUser(user));
   } catch (err) {
@@ -169,6 +171,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     const user = rows[0];
     const ok = await bcrypt.compare(String(req.body.password), user ? user.password_hash : DUMMY_HASH);
     if (!user || !ok) throw new ApiError(401, "The phone number or password is incorrect.");
+    await req.rightTry();
     startSession(res, user);
     res.json(publicUser(user));
   } catch (err) {
@@ -179,6 +182,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
 // POST /api/auth/logout
 router.post("/logout", (req, res) => {
   endSession(res);
+  closeArea(res); // the owner's PIN pages too
   res.json({ ok: true });
 });
 
@@ -192,6 +196,7 @@ router.post("/handoff", loginLimiter, async (req, res, next) => {
   try {
     const guest = await guestFromHandoff(req.body.token);
     if (!guest) throw new ApiError(410, "This link has expired.");
+    await req.rightTry();
     startSession(res, guest);
     res.json(publicUser(guest));
   } catch (err) {
