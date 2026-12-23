@@ -9,6 +9,11 @@ import { get, post } from "../api/api.js";
  */
 const AuthContext = createContext(null);
 
+// Logging out on purpose isn't being sent away: the next person to log in
+// starts at their own home page, not on the page this one left.
+let loggedOutAt = 0;
+export const justLoggedOut = () => Date.now() - loggedOutAt < 2000;
+
 // Where each account type lands after logging in.
 export function homeFor(user) {
   return user?.role === "owner" ? "/dashboard" : "/";
@@ -85,6 +90,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     await post("/api/auth/logout");
+    loggedOutAt = Date.now();
     setUser(null);
   }, []);
 

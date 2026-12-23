@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { afterLoginPath, homeFor, useAuth } from "../context/AuthContext.jsx";
+import { afterLoginPath, homeFor, justLoggedOut, useAuth } from "../context/AuthContext.jsx";
 import { ErrorState, LoadingState } from "./States.jsx";
 
 /*
@@ -12,7 +12,7 @@ export default function RequireAuth({ role, children }) {
   if (loading) return <div className="container dk-page"><LoadingState /></div>;
   // Server unreachable: offer a retry instead of logging the user out.
   if (authError) return <div className="container dk-page"><ErrorState error={authError} onRetry={recheck} /></div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace state={justLoggedOut() ? null : { from: location.pathname }} />;
   if (role && user.role !== role) return <Navigate to={homeFor(user)} replace />;
   return children;
 }
