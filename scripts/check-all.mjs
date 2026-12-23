@@ -93,6 +93,14 @@ await check("English and back to Arabic", async () => {
   await guest.locator(".dk-top button", { hasText: "عربي" }).click();
   await guest.waitForFunction(() => document.documentElement.dir === "rtl");
 });
+await check("tapping both languages quickly ends on the last one", async () => {
+  for (const [last, dir] of [["عربي", "rtl"], ["English", "ltr"], ["عربي", "rtl"]]) {
+    for (const name of [last === "عربي" ? "English" : "عربي", last]) await guest.locator(".dk-top button", { hasText: name }).click();
+    await guest.locator(".dk-top button[aria-pressed=true]", { hasText: last }).waitFor();
+    await guest.waitForTimeout(1500);
+    must(await guest.evaluate((d) => document.documentElement.dir === d && document.querySelectorAll("link[href*=bootstrap]").length === 1, dir), `not all in ${last}`);
+  }
+});
 await check("search and area narrow the list", async () => {
   await guest.locator("main input").first().fill(everyone[0].nameAr);
   await sees(guest, everyone[0].nameAr);

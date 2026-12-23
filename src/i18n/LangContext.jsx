@@ -24,6 +24,8 @@ export function savedLang() {
 }
 
 // Points the page at the right stylesheet; resolves once it has loaded.
+// Asked again before that, only the last one counts.
+let newest = null;
 export function applyLang(lang) {
   const root = document.documentElement;
   root.lang = lang;
@@ -33,8 +35,13 @@ export function applyLang(lang) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = lang === "ar" ? arCss : enCss;
+  newest = link;
   return new Promise((done) => {
     const finish = () => {
+      if (link !== newest) {
+        link.remove();
+        return;
+      }
       old?.remove();
       link.id = "bootstrap-css";
       done();
@@ -128,7 +135,7 @@ export function LangSwitch({ className = "" }) {
   return (
     <div className={`dk-lang ${className}`} role="group" aria-label={t("language")}>
       {["ar", "en"].map((l) => (
-        <button key={l} type="button" lang={l} aria-pressed={lang === l} onClick={() => lang !== l && setLang(l)}>
+        <button key={l} type="button" lang={l} aria-pressed={lang === l} onClick={() => document.documentElement.lang !== l && setLang(l)}>
           {STRINGS[l].langName}
         </button>
       ))}
