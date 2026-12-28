@@ -49,7 +49,16 @@ export class Dorak extends DurableObject {
     server ??= createApp().listen(PORT);
   }
 
+  // The test site only: made-up customers keep its lines busy (server/db/crowd.js).
+  async crowd() {
+    if (this.env.DEMO_DATA !== "true" || Date.now() - (this.crowdAt ?? 0) < 60_000) return;
+    this.crowdAt = Date.now();
+    const { keepBusy } = await import("../server/db/crowd.js");
+    await keepBusy().catch((err) => console.error("demo customers", err));
+  }
+
   async fetch(request) {
+    await this.crowd();
     return handleAsNodeRequest(PORT, request);
   }
 }

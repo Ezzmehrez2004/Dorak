@@ -66,7 +66,7 @@ describe("backup and restore", () => {
   };
   test("everything comes back as it was, photos and passwords included", async () => {
     await pool.query("INSERT INTO barber_photos (barber_id, mime, data) VALUES (4, 'image/jpeg', $1)", [Buffer.from([255, 216, 255, 0, 7])]);
-    await pool.query("UPDATE shops SET days_off = $1 WHERE id = 2", [[1, 5]]);
+    await pool.query("UPDATE shops SET days_off = $1 WHERE id = 1", [[1, 5]]);
     const before = await readAll();
     assert.ok(before.queue_entries.length > 10);
     assert.equal((await request(app).post("/api/admin/import").set(ADMIN).send({ begin: true })).status, 200);
